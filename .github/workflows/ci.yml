@@ -37,6 +37,10 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: contracts/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install eth-utils "eth-hash[pycryptodome]"
       - run: npm ci
       - run: CI=true npx hardhat test
 
@@ -59,7 +63,6 @@ jobs:
 
   slither:
     runs-on: ubuntu-latest
-    continue-on-error: true  # Informational initially until solc version pinning is tuned
     steps:
       - name: Checkout (SHA-256 safe)
         run: git clone --depth=1 "${{ github.server_url }}/${{ github.repository }}.git" .
@@ -70,7 +73,7 @@ jobs:
         with:
           node-version: "22"
       - run: pip install slither-analyzer solc-select && solc-select install 0.8.24 && solc-select use 0.8.24
-      - run: cd contracts && npm ci && slither contracts/ --exclude-dependencies
+      - run: cd contracts && npm ci && slither contracts/ --exclude-dependencies --exclude naming-convention
 
   docker-backend:
     runs-on: ubuntu-latest

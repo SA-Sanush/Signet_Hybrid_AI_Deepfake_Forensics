@@ -1,4 +1,5 @@
 import { execFileSync } from "child_process";
+import fs from "fs";
 import path from "path";
 import { expect } from "chai";
 import { ethers } from "hardhat";
@@ -19,9 +20,20 @@ interface PyMerkleFixture {
   leaves: string[];
 }
 
+function resolvePythonBin(repoRoot: string): string {
+  if (process.env.SIGNET_PYTHON && process.env.SIGNET_PYTHON.trim()) {
+    return process.env.SIGNET_PYTHON.trim();
+  }
+  const venvPy = path.join(repoRoot, "backend", ".venv", "bin", "python");
+  if (fs.existsSync(venvPy)) {
+    return venvPy;
+  }
+  return "python3";
+}
+
 function buildPythonMerkleFixture(leaves: string[]): PyMerkleFixture {
   const repoRoot = path.resolve(__dirname, "..", "..");
-  const pyBin = path.join(repoRoot, "backend", ".venv", "bin", "python");
+  const pyBin = resolvePythonBin(repoRoot);
   const script = `
 import json, sys
 sys.path.insert(0, ${JSON.stringify(path.join(repoRoot, "backend"))})
@@ -30,9 +42,17 @@ leaves = json.loads(sys.argv[1])
 root, proofs = build_merkle_tree(leaves)
 print(json.dumps({"root": root, "proofs": proofs, "leaves": leaves}))
 `;
-  const raw = execFileSync(pyBin, ["-c", script, JSON.stringify(leaves)], {
-    encoding: "utf-8",
-  });
+  let raw: string;
+  try {
+    raw = execFileSync(pyBin, ["-c", script, JSON.stringify(leaves)], {
+      encoding: "utf-8",
+    });
+  } catch (err) {
+    throw new Error(
+      `Failed to run Python Merkle parity helper via '${pyBin}'. ` +
+        `Ensure SIGNET_PYTHON or python3 with eth-utils/eth-hash[pycryptodome] is available. Cause: ${err}`
+    );
+  }
   return JSON.parse(raw) as PyMerkleFixture;
 }
 
