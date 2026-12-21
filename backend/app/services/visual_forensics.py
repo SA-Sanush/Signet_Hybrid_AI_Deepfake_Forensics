@@ -134,6 +134,81 @@ def _is_missing_local_checkpoint(model_ref: str | None) -> bool:
     return False
 
 
+def preprocess_siglip_dinov2_onnx(img: Image.Image) -> tuple[np.ndarray, np.ndarray]:
+    """Preprocess image for kilianssl/ai-picture-detector split ONNX graphs.
+
+    SigLIP2: 384x384 bilinear normalized to [-1, 1] (no crop).
+    DINOv2:  392x392 bicubic normalized with ImageNet mean/std (no crop).
+    """
+    rgb = img.convert("RGB")
+    sig = np.asarray(rgb.resize((384, 384), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+    sig = (sig * 2.0 - 1.0).transpose(2, 0, 1)[None, ...]
+
+    dino = np.asarray(rgb.resize((392, 392), Image.Resampling.BICUBIC), dtype=np.float32) / 255.0
+    mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+    std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+    dino = ((dino - mean) / std).transpose(2, 0, 1)[None, ...]
+    return sig, dino
+
+
+def _try_siglip_dinov2_plugin(
+    img: Image.Image,
+    backend: Literal["siglip_dinov2", "siglip_dinov2_onnx"],
+    model_dir: str = "",
+) -> tuple[float | None, str | None, str | None]:
+    """Opt-in adapter for Bombek1/ai-image-detector-siglip-dinov2 or kilianssl ONNX split graphs."""
+    if backend == "siglip_dinov2":
+        try:
+            import timm  # noqa: F401
+            import peft  # noqa: F401
+        except ImportError:
+            return (
+                None,
+                None,
+                "Optional dependencies 'timm'/'peft' not installed for siglip_dinov2; falling back to default ensemble.",
+            )
+        if not model_dir or not Path(model_dir).is_dir():
+            return (
+                None,
+                None,
+                "SIGNET_SIGLIP_DINOV2_DIR not configured or missing; falling back to default ensemble.",
+            )
+        return None, None, "siglip_dinov2 weights require local pytorch_model.pt + model.py; falling back to default ensemble."
+
+    # siglip_dinov2_onnx
+    try:
+        import onnxruntime as ort  # type: ignore[import-not-found]
+    except ImportError:
+        return (
+            None,
+            None,
+            "Optional dependency 'onnxruntime' not installed for siglip_dinov2_onnx; falling back to default ensemble.",
+        )
+    if not model_dir:
+        return (
+            None,
+            None,
+            "SIGNET_SIGLIP_DINOV2_ONNX_DIR not configured; falling back to default ensemble.",
+        )
+    base = Path(model_dir)
+    sig_path, dino_path, head_path = base / "siglip.int8.onnx", base / "dino.int8.onnx", base / "head.onnx"
+    if not (sig_path.exists() and dino_path.exists() and head_path.exists()):
+        return (
+            None,
+            None,
+            "ONNX split files (siglip.int8.onnx, dino.int8.onnx, head.onnx) not found; falling back to default ensemble.",
+        )
+    sig_x, dino_x = preprocess_siglip_dinov2_onnx(img)
+    s_sess = ort.InferenceSession(str(sig_path), providers=["CPUExecutionProvider"])
+    d_sess = ort.InferenceSession(str(dino_path), providers=["CPUExecutionProvider"])
+    h_sess = ort.InferenceSession(str(head_path), providers=["CPUExecutionProvider"])
+    s_feat = s_sess.run(None, {s_sess.get_inputs()[0].name: sig_x})[0]
+    d_feat = d_sess.run(None, {d_sess.get_inputs()[0].name: dino_x})[0]
+    logits = np.asarray(h_sess.run(None, {h_sess.get_inputs()[0].name: np.concatenate([s_feat, d_feat], axis=-1)})[0]).ravel()
+    prob = float(1.0 / (1.0 + np.exp(-float(logits[0])))) if logits.size == 1 else float(np.exp(logits[1]) / np.sum(np.exp(logits)))
+    return round(float(np.clip(prob, 0.0, 1.0)), 4), "kilianssl/ai-picture-detector-onnx", None
+
+
 def _real_score_image(
     img: Image.Image,
     model_name: str,
@@ -141,34 +216,57 @@ def _real_score_image(
     primary_weight: float = 0.5,
     secondary_weight: float = 0.5,
     modern_temp: float = 1.0,
-) -> tuple[float, list[str], str | None]:
-    """Run dual visual check with configurable weights, temperature scaling, and graceful missing-checkpoint fallback."""
+    disagreement_threshold: float = 0.35,
+    visual_backend: Literal["ensemble", "siglip_dinov2", "siglip_dinov2_onnx"] = "ensemble",
+    plugin_model_dir: str = "",
+) -> tuple[float, list[str], dict[str, float], str | None, str | None]:
+    """Run visual scoring with configurable weights, temperature scaling, plug-ins, and disagreement detection."""
+    if visual_backend in ("siglip_dinov2", "siglip_dinov2_onnx"):
+        p_score, p_label, p_warn = _try_siglip_dinov2_plugin(img, visual_backend, plugin_model_dir)
+        if p_score is not None and p_label:
+            return p_score, [p_label], {p_label: p_score}, None, None
+        plugin_fallback_warn = p_warn
+    else:
+        plugin_fallback_warn = None
+
     primary = _score_single_model(img, model_name)
-    active = [_public_model_label(model_name)]
-    warning: str | None = None
+    primary_label = _public_model_label(model_name)
+    active = [primary_label]
+    per_model: dict[str, float] = {primary_label: round(primary, 4)}
+    warning: str | None = plugin_fallback_warn
+    disagreement: str | None = None
 
     if general_ai_model_name and general_ai_model_name != model_name:
         display_secondary = _public_model_label(general_ai_model_name)
         if _is_missing_local_checkpoint(general_ai_model_name):
             warning = (
                 f"Local checkpoint '{display_secondary}' not found; "
-                f"running primary model '{active[0]}' only."
+                f"running primary model '{primary_label}' only."
             )
             logger.warning(warning)
-            return round(primary, 4), active, warning
+            return round(primary, 4), active, per_model, disagreement, warning
         try:
             raw_secondary = _score_single_model(img, general_ai_model_name)
             secondary = _apply_temperature(raw_secondary, modern_temp)
             active.append(display_secondary)
+            per_model[display_secondary] = round(secondary, 4)
+
+            if abs(primary - secondary) >= disagreement_threshold:
+                disagreement = (
+                    f"Model disagreement detected ({primary_label}={primary*100:.1f}% vs. "
+                    f"{display_secondary}={secondary*100:.1f}%; delta={abs(primary-secondary)*100:.1f}%). "
+                    "Recommend human review or checking C2PA provenance metadata."
+                )
+
             if primary >= 0.65 and secondary >= 0.65:
-                return round(max(primary, secondary), 4), active, None
+                return round(max(primary, secondary), 4), active, per_model, disagreement, warning
             w_sum = max(primary_weight + secondary_weight, 1e-6)
             blended = (primary_weight * primary + secondary_weight * secondary) / w_sum
-            return round(float(np.clip(blended, 0.0, 1.0)), 4), active, None
+            return round(float(np.clip(blended, 0.0, 1.0)), 4), active, per_model, disagreement, warning
         except Exception as exc:
-            warning = f"General AI visual model '{display_secondary}' failed ({exc}); fell back to '{active[0]}'."
+            warning = f"General AI visual model '{display_secondary}' failed ({exc}); fell back to '{primary_label}'."
             logger.warning(warning)
-    return round(primary, 4), active, warning
+    return round(primary, 4), active, per_model, disagreement, warning
 
 
 def _extract_image_frames(data: bytes) -> list[tuple[int, float, Image.Image]]:
@@ -286,6 +384,9 @@ def analyze_visual(
     primary_weight: float = 0.5,
     secondary_weight: float = 0.5,
     modern_temp: float = 1.0,
+    disagreement_threshold: float = 0.35,
+    visual_backend: Literal["ensemble", "siglip_dinov2", "siglip_dinov2_onnx"] = "ensemble",
+    plugin_model_dir: str = "",
 ) -> dict[str, Any]:
     """Analyze image or video key-frames with ELA + high-frequency residuals or dual ViT."""
     raw_frames = _extract_image_frames(data) if media_type == "image" else _extract_video_keyframes(data)
@@ -295,19 +396,27 @@ def analyze_visual(
     ela_vals: list[float] = []
     hf_vals: list[float] = []
     active_models: list[str] = ["vit-ela-light-v1"] if ml_mode != "real" else []
+    per_model_scores: dict[str, float] = {}
+    disagreement_warning: str | None = None
     model_warning: str | None = None
 
     for frame_idx, ts_sec, img in raw_frames:
         ela_score, hf_score = _compute_ela_and_hf(img)
         if ml_mode == "real":
-            risk, active_models, warn = _real_score_image(
+            risk, active_models, frame_per_model, frame_disagree, warn = _real_score_image(
                 img,
                 model_name,
                 general_ai_model_name,
                 primary_weight=primary_weight,
                 secondary_weight=secondary_weight,
                 modern_temp=modern_temp,
+                disagreement_threshold=disagreement_threshold,
+                visual_backend=visual_backend,
+                plugin_model_dir=plugin_model_dir,
             )
+            per_model_scores = frame_per_model
+            if frame_disagree:
+                disagreement_warning = frame_disagree
             if warn:
                 model_warning = warn
         else:
@@ -344,5 +453,7 @@ def analyze_visual(
         },
         "model_version": model_desc,
         "active_models": active_models,
+        "per_model_scores": per_model_scores,
+        "disagreement_warning": disagreement_warning,
         "model_warning": model_warning,
     }

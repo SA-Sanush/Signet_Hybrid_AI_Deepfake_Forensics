@@ -1,0 +1,45 @@
+# Production Docker Compose template (e.g. Oracle Always Free Arm VM or VPS)
+# Run with: docker compose -f docker-compose.prod.yml up -d --build
+# Optional Caddy TLS proxy: docker compose -f docker-compose.prod.yml --profile proxy up -d
+
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      SIGNET_ENV: prod
+      SIGNET_ML_MODE: ${SIGNET_ML_MODE:-light}
+      SIGNET_REQUIRE_AUTH: "true"
+      SIGNET_VAULT_KEY: ${SIGNET_VAULT_KEY:?Set persistent 64-hex SIGNET_VAULT_KEY}
+      SIGNET_API_KEY: ${SIGNET_API_KEY:?Set SIGNET_API_KEY}
+      SIGNET_ALLOWED_ORIGINS: ${SIGNET_ALLOWED_ORIGINS:-https://sa-sanush.github.io}
+      SIGNET_RPC_URL: ${SIGNET_RPC_URL:-https://sepolia.base.org}
+      SIGNET_PRIVATE_KEY: ${SIGNET_PRIVATE_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      SIGNET_DATABASE_URL: sqlite:////data/signet.db
+    volumes:
+      - signet_db:/data
+      - signet_vault:/app/vault_storage
+    ports:
+      - "8000:8000"
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["proxy"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    command: caddy reverse-proxy --from ${SIGNET_DOMAIN:-api.example.com} --to backend:8000
+    depends_on:
+      - backend
+
+volumes:
+  signet_db:
+  signet_vault:
+  caddy_data:
+  caddy_config:

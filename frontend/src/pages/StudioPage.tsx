@@ -22,11 +22,13 @@ import {
 } from "lucide-react";
 import {
   analyzeMedia,
+  attachUserWalletTx,
   fetchDemoSampleFile,
   getExportDossierUrl,
   getVaultDecryptUrl,
   sealAnalysis,
 } from "../lib/api";
+import { getTargetContractAddress, sealWithBrowserWallet } from "../lib/wallet";
 import staticCaseStudies from "../data/demo_case_studies.json";
 import type { AnalyzeResponse, SealResponse, VerdictType } from "../types/api";
 import { AudioInspector } from "../components/AudioInspector";
@@ -155,11 +157,42 @@ export function StudioPage() {
 
   const handleSeal = async () => {
     if (!analysis) return;
+    if (isStaticDemo) {
+      setError("Pre-computed case study cannot be sealed on-chain. Run the live backend to seal real uploads.");
+      return;
+    }
     setError(null);
     setSealing(true);
     try {
-      const res = await sealAnalysis(analysis.analysis_id);
-      setSealResult(res);
+      if (walletAddress && getTargetContractAddress()) {
+        const walletTx = await sealWithBrowserWallet({
+          mediaHash: analysis.media_hash,
+          reportHash: analysis.report_hash,
+          aiSpoofScoreBps: analysis.ai_forensics.ai_spoof_score_bps,
+          verdict: analysis.verdict,
+        });
+        await attachUserWalletTx(analysis.analysis_id, walletTx.txHash, walletTx.submitter);
+        setSealResult({
+          certificate_id: analysis.analysis_id,
+          analysis_id: analysis.analysis_id,
+          media_hash: analysis.media_hash,
+          report_hash: analysis.report_hash,
+          ai_spoof_score_bps: analysis.ai_forensics.ai_spoof_score_bps,
+          verdict: analysis.verdict,
+          vault_status: "encrypted",
+          cipher: "AES-256-GCM",
+          tx_hash: walletTx.txHash,
+          block_number: null,
+          contract_address: walletTx.contractAddress,
+          chain_id: walletTx.chainId,
+          on_chain_timestamp: Math.floor(Date.now() / 1000),
+          chain_mode: "on_chain",
+          sealed_at: new Date().toISOString(),
+        });
+      } else {
+        const res = await sealAnalysis(analysis.analysis_id);
+        setSealResult(res);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to seal record.");
     } finally {
@@ -518,6 +551,11 @@ export function StudioPage() {
                       {analysis.ai_forensics.model_warning}
                     </div>
                   )}
+                  {analysis.ai_forensics.disagreement_warning && (
+                    <div className="rounded-xl border border-bronze/30 bg-bronze/10 px-3 py-1.5 text-xs text-bronze">
+                      <strong>Model Disagreement:</strong> {analysis.ai_forensics.disagreement_warning}
+                    </div>
+                  )}
                   <h3 className="type-body1 font-semibold text-ink">
                     {getFriendlyVerdictHeadline(analysis.verdict, Boolean(sealResult))}
                   </h3>
@@ -730,6 +768,14 @@ export function StudioPage() {
                     ? `Wallet: ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`
                     : "Connect Browser Wallet (Optional)"}
                 </button>
+                <div className="text-center font-mono text-[10px] text-secondary">
+                  Seal mode:{" "}
+                  <span className="font-semibold text-ink">
+                    {walletAddress && getTargetContractAddress()
+                      ? "User Wallet (Direct Owner)"
+                      : "Server Relay (API-Auth Guarded)"}
+                  </span>
+                </div>
 
                 {sealResult && (
                   <div className="rounded-2xl bg-verified-bg p-3.5 text-xs text-verified-text">

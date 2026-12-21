@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FileCheck2, Printer, Search, ShieldAlert, ShieldCheck, ShieldOff, Sparkles, Upload } from "lucide-react";
+import { ExternalLink, FileCheck2, Printer, Search, ShieldAlert, ShieldCheck, ShieldOff, Sparkles, Upload } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { compareAgainstCertificate, fetchDemoSampleFile, revokeSealedMedia, verifyByHash } from "../lib/api";
+import { getExplorerAddressUrl, getTargetChainId } from "../lib/wallet";
 import type { CompareResponse, VerifyResponse } from "../types/api";
 import { ContextualHint } from "../components/ContextualHint";
 import { ForensicCopilot } from "../components/ForensicCopilot";
@@ -278,8 +280,45 @@ export function VerifyPage() {
                     className="no-print type-link inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-recessed px-4 py-1 text-ink transition-colors hover:bg-black/10"
                   >
                     <Printer className="h-4 w-4" aria-hidden="true" />
-                    Print
+                    Download / Print PDF Certificate
                   </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-stone/70 bg-canvas p-4">
+                <div className="min-w-0 flex-1 space-y-1 text-xs">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-secondary">
+                    QR Verification Proof
+                  </p>
+                  <p className="text-ink">
+                    Scan to independently verify this SHA-256 fingerprint and on-chain status.
+                  </p>
+                  {getExplorerAddressUrl(
+                    verifyRes.on_chain.chain_id ?? getTargetChainId(),
+                    verifyRes.on_chain.contract_address
+                  ) && (
+                    <a
+                      href={
+                        getExplorerAddressUrl(
+                          verifyRes.on_chain.chain_id ?? getTargetChainId(),
+                          verifyRes.on_chain.contract_address
+                        ) ?? "#"
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                      className="no-print inline-flex items-center gap-1 font-mono text-[11px] text-bronze hover:underline"
+                    >
+                      View Contract on Explorer
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+                <div className="rounded-xl bg-white p-2 ring-1 ring-stone">
+                  <QRCodeSVG
+                    value={`${window.location.origin}${import.meta.env.BASE_URL}verify?hash=${encodeURIComponent(verifyRes.on_chain.media_hash)}`}
+                    size={76}
+                    level="M"
+                  />
                 </div>
               </div>
 

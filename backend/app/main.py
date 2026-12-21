@@ -18,6 +18,8 @@ from app.db.database import get_db, init_db
 from app.db.models import AnalysisRecord
 from app.models.schemas import (
     AnalyzeResponse,
+    AttachTxRequest,
+    AttachTxResponse,
     BenchmarkResponse,
     C2PAInfo,
     CompareResponse,
@@ -97,13 +99,26 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_settings_boot = get_settings()
+_allowed_origins = [
+    o.strip() for o in _settings_boot.signet_allowed_origins.split(",") if o.strip()
+] or ["http://localhost:5173"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def _security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
 
 _REPORTS_DIR = Path(__file__).resolve().parent.parent.parent / "ml" / "reports"
 if _REPORTS_DIR.exists():
@@ -168,6 +183,47 @@ def health(
         ml_mode=settings.signet_ml_mode,
         chain_connected=chain.is_connected(),
     )
+
+
+@app.get("/health/live")
+def health_live() -> dict[str, str]:
+    return {"status": "alive"}
+
+
+@app.get("/health/ready")
+def health_ready(
+    settings: Settings = Depends(get_settings),
+    db: Session = Depends(get_db),
+    chain: ChainClient = Depends(get_chain_client),
+) -> JSONResponse:
+    from sqlalchemy import text
+
+    db_ok = False
+    try:
+        db.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception:
+        db_ok = False
+
+    has_persistent_key = bool((settings.signet_vault_key or settings.signet_aes_key_hex).strip())
+    is_prod = settings.signet_env.lower() not in {"dev", "test"}
+    ckpt_path = Path(settings.signet_general_ai_visual_model)
+    ckpt_ok = True
+    if settings.signet_general_ai_visual_model.startswith("/"):
+        ckpt_ok = ckpt_path.is_dir() and (ckpt_path / "model.safetensors").exists()
+
+    ready = db_ok and (has_persistent_key or not is_prod)
+    body = {
+        "status": "ready" if ready else "not_ready",
+        "database_ok": db_ok,
+        "persistent_vault_key": has_persistent_key,
+        "chain_connected": chain.is_connected(),
+        "ml_mode": settings.signet_ml_mode,
+        "visual_backend": settings.signet_visual_backend,
+        "audio_backend": settings.signet_audio_backend,
+        "local_checkpoint_present": ckpt_ok,
+    }
+    return JSONResponse(status_code=200 if ready else 503, content=body)
 
 
 @app.post("/api/v1/analyze", response_model=AnalyzeResponse)
@@ -727,4 +783,61 @@ def rag_query(
         analysis_id=body.analysis_id,
         media_hash=body.media_hash,
         top_k=body.top_k,
+    )
+
+
+@app.post("/api/v1/records/{analysis_id}/attach-tx", response_model=AttachTxResponse)
+def attach_user_wallet_tx(
+    analysis_id: str,
+    body: AttachTxRequest,
+    db: Session = Depends(get_db),
+    chain: ChainClient = Depends(get_chain_client),
+) -> AttachTxResponse:
+    """Attach an externally signed user wallet tx_hash ONLY after verifying the receipt on-chain."""
+    record = db.query(AnalysisRecord).filter(AnalysisRecord.id == analysis_id).first()
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found.")
+
+    if not chain.is_connected():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Blockchain RPC is unreachable; cannot verify transaction receipt on-chain.",
+        )
+
+    try:
+        receipt = chain.w3.eth.get_transaction_receipt(body.tx_hash)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Transaction receipt not found or invalid: {exc}",
+        ) from exc
+
+    if not receipt or int(receipt.get("status", 0)) != 1:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Transaction was reverted or unconfirmed on-chain.",
+        )
+
+    verify = chain.verify_on_chain(record.media_hash)
+    if not verify.anchored:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Transaction did not anchor this record's mediaHash in SignetRegistry.",
+        )
+
+    record.tx_hash = body.tx_hash
+    record.block_number = int(receipt["blockNumber"])
+    record.contract_address = verify.contract_address
+    record.chain_id = int(chain.w3.eth.chain_id)
+    record.chain_timestamp = verify.timestamp
+    record.sealed_at = datetime.now(timezone.utc)
+    db.commit()
+
+    return AttachTxResponse(
+        analysis_id=record.id,
+        tx_hash=body.tx_hash,
+        block_number=record.block_number,
+        chain_id=record.chain_id,
+        submitter=verify.submitter or body.submitter,
+        verified_on_chain=True,
     )

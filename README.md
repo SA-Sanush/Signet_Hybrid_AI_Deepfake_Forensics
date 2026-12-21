@@ -58,15 +58,37 @@ npm run dev
 
 ---
 
-## Optional: Ethereum Sepolia Testnet Deployment (`chainId: 11155111`)
-1. Copy `contracts/.env.example` to `contracts/.env` and set `SEPOLIA_RPC_URL` and a testnet-only `DEPLOYER_PRIVATE_KEY`.
-2. Fund the deployer address using a zero-mainnet-ETH Sepolia faucet (e.g., **Google Cloud Web3 Faucet** or **pk910 Sepolia PoW Faucet**).
-3. Deploy and export the ABI + address to `backend/app/contracts/SignetRegistry.json`:
-   ```bash
-   cd contracts
-   npx hardhat run scripts/deploy.ts --network sepolia
-   ```
-4. Point `backend/.env` `SIGNET_RPC_URL` to your Sepolia RPC URL and `SIGNET_PRIVATE_KEY` to your testnet signer.
+## Optional: Multi-Network Testnet Deployment (Base Sepolia & Ethereum Sepolia)
+Because RPC endpoints and `chainId` are kept fully env-configurable (including to prepare for Ethereum Sepolia's proposed 2027 sunsetting), Signet supports both **Base Sepolia (`chainId: 84532`)** and **Ethereum Sepolia (`chainId: 11155111`)**:
+- **Base Sepolia (recommended testnet, public RPC `https://sepolia.base.org`):**
+  ```bash
+  export DEPLOYER_PRIVATE_KEY=0x...
+  ./scripts/deploy_base_sepolia.sh
+  # Verify free with Sourcify (no API key needed):
+  ./contracts/scripts/verify_sourcify.sh baseSepolia <CONTRACT_ADDRESS>
+  ```
+- **Ethereum Sepolia (`chainId: 11155111`):**
+  1. Set `SEPOLIA_RPC_URL` and testnet-only `DEPLOYER_PRIVATE_KEY` in `contracts/.env`.
+  2. Run `./scripts/deploy_sepolia.sh` (exports ABI + address + explorer URL to both `backend/app/contracts/SignetRegistry.json` and `frontend/src/contracts/SignetRegistry.json`).
+- **Direct Wallet Ownership vs. Server Relay:** When a MetaMask/EIP-1193 wallet is connected and `VITE_CONTRACT_ADDRESS` is set, `Seal on Blockchain` executes directly from the user's wallet (`User Wallet (Direct Owner)`), attaching the verified tx receipt via `POST /api/v1/records/{id}/attach-tx`. Otherwise it falls back to `Server Relay (API-Auth Guarded)`.
+
+## Opt-In Next-Gen Model Plug-Ins & A/B Benchmarking
+Defaults stay untouched (`ensemble` visual + `wav2vec2` audio). Opt-in adapters can be selected via env vars:
+- **Visual (`SIGNET_VISUAL_BACKEND=ensemble|siglip_dinov2|siglip_dinov2_onnx`):**
+  - `siglip_dinov2`: `Bombek1/ai-image-detector-siglip-dinov2` (requires optional `timm`/`peft` + `SIGNET_SIGLIP_DINOV2_DIR`).
+  - `siglip_dinov2_onnx`: `kilianssl/ai-picture-detector` split CPU int8 graphs (`384×384` bilinear `[-1, 1]` SigLIP2, `392×392` bicubic ImageNet DINOv2; requires `onnxruntime` + `SIGNET_SIGLIP_DINOV2_ONNX_DIR`).
+  - *Caveats:* Photographic focus; weaker below `128×128 px`; ~9% FPR on cluttered COCO-style photos; quantized graphs can false-alarm on filtered selfies/portrait mode/heavy HDR.
+- **Audio (`SIGNET_AUDIO_BACKEND=wav2vec2|xlsr_wild`):**
+  - `xlsr_wild`: `eliya/forensics_0.3B_xlsr_wild_deepfake_classifier` (`1 = real`, `0 = fake` => `fake_prob = 1 - sigmoid(logit)`, 5 s chunks, configurable `SIGNET_XLSR_THRESHOLD=0.15`).
+  ```bash
+  SIGNET_ML_MODE=real backend/.venv/bin/python ml/eval_ablation.py --dataset-dir /path/to/images --visual-backend ensemble
+  SIGNET_ML_MODE=real backend/.venv/bin/python ml/eval_audio_real.py --dataset-dir /path/to/audio --audio-backend wav2vec2
+  ```
+
+## Production Hosting Templates
+- **Cloud Run (`scripts/deploy_cloudrun.sh`):** Uses `$PORT` (`backend/Dockerfile`), `/health/live`, `/health/ready`, `SIGNET_ALLOWED_ORIGINS`, and Secret Manager secrets. *Caveat:* Cloud Run container filesystems are ephemeral—mount durable storage (Cloud Storage / Cloud SQL) for `signet.db` and `vault_storage/`.
+- **Oracle Always Free / VPS (`docker-compose.prod.yml`):** Includes persistent named volumes (`signet_db`, `signet_vault`) and an optional `--profile proxy` Caddy TLS reverse proxy.
+- **GitHub Pages CI (`.github/workflows/deploy-pages.yml`):** Set repository variables `VITE_API_BASE_URL`, `VITE_CHAIN_ID`, and `VITE_CONTRACT_ADDRESS` to connect the hosted frontend to a live backend/contract; leaving them blank preserves the offline case-study showcase.
 
 ## Switching to Real PyTorch Models (`SIGNET_ML_MODE=real`)
 On Linux with Python 3.12/3.13/3.15 (CPU wheels are served from the PyTorch CPU index; `torchvision` is omitted):

@@ -144,7 +144,7 @@ def test_missing_local_checkpoint_fallback_and_ensemble_calibration():
     img = Image.open(io.BytesIO(_make_png()))
 
     with patch("app.services.visual_forensics._score_single_model", return_value=0.32):
-        score, active, warning = _real_score_image(
+        score, active, _pm, _dis, warning = _real_score_image(
             img,
             model_name="primary-model",
             general_ai_model_name="/nonexistent/path/signet_vit_modern",
@@ -162,7 +162,7 @@ def test_missing_local_checkpoint_fallback_and_ensemble_calibration():
         return 0.2 if name == "primary" else 0.8
 
     with patch("app.services.visual_forensics._score_single_model", side_effect=_mock_scores):
-        weighted, active2, warn2 = _real_score_image(
+        weighted, active2, _pm2, _dis2, warn2 = _real_score_image(
             img,
             model_name="primary",
             general_ai_model_name="secondary",
@@ -173,3 +173,79 @@ def test_missing_local_checkpoint_fallback_and_ensemble_calibration():
     assert warn2 is None
     assert active2 == ["primary", "secondary"]
     assert weighted == pytest.approx(0.35, abs=0.001)
+
+
+def test_health_live_ready_and_security_headers():
+    with TestClient(app) as client:
+        live = client.get("/health/live")
+        assert live.status_code == 200
+        assert live.json() == {"status": "alive"}
+        assert live.headers.get("x-content-type-options") == "nosniff"
+        assert live.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+
+        ready = client.get("/health/ready")
+        assert ready.status_code == 200
+        body = ready.json()
+        assert body["database_ok"] is True
+        assert body["status"] == "ready"
+        assert "visual_backend" in body and "audio_backend" in body
+
+
+def test_detector_disagreement_warning_and_plugin_fallbacks():
+    img = Image.open(io.BytesIO(_make_png()))
+
+    def _diverging_scores(_img, name):
+        return 0.15 if name == "primary" else 0.85
+
+    with patch("app.services.visual_forensics._score_single_model", side_effect=_diverging_scores):
+        score, active, per_model, disagree, _warn = _real_score_image(
+            img,
+            model_name="primary",
+            general_ai_model_name="secondary",
+            disagreement_threshold=0.35,
+        )
+    assert score == pytest.approx(0.5, abs=0.001)
+    assert set(active) == {"primary", "secondary"}
+    assert per_model["primary"] == 0.15 and per_model["secondary"] == 0.85
+    assert disagree is not None and "disagreement" in disagree.lower()
+
+    # Plug-in fallback when optional deps/dirs are absent
+    with patch("app.services.visual_forensics._score_single_model", return_value=0.25):
+        s2, a2, _pm2, _d2, w2 = _real_score_image(
+            img,
+            model_name="primary",
+            general_ai_model_name=None,
+            visual_backend="siglip_dinov2_onnx",
+            plugin_model_dir="",
+        )
+    assert s2 == 0.25
+    assert a2 == ["primary"]
+    assert w2 is not None
+
+
+def test_xlsr_wild_logit_to_fake_prob():
+    from app.services.audio_forensics import xlsr_logit_to_fake_prob
+
+    # High positive logit => real (1) => fake probability near 0.0
+    assert xlsr_logit_to_fake_prob(5.0) < 0.01
+    # Zero logit => 50/50
+    assert xlsr_logit_to_fake_prob(0.0) == pytest.approx(0.5, abs=0.001)
+    # High negative logit => fake (0) => fake probability near 1.0
+    assert xlsr_logit_to_fake_prob(-5.0) > 0.99
+
+
+def test_attach_tx_rejects_invalid_and_unverified_tx():
+    with TestClient(app) as client:
+        # Invalid tx_hash format -> 422
+        r_bad = client.post(
+            "/api/v1/records/nonexistent-id/attach-tx",
+            json={"tx_hash": "not-a-hash"},
+        )
+        assert r_bad.status_code == 422
+
+        # Unknown analysis_id -> 404
+        r_missing = client.post(
+            "/api/v1/records/00000000-0000-0000-0000-000000000000/attach-tx",
+            json={"tx_hash": "0x" + "a" * 64},
+        )
+        assert r_missing.status_code == 404

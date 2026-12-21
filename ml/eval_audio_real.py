@@ -42,6 +42,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate real-mode Wav2Vec 2.0 audio detector.")
     parser.add_argument("--dataset-dir", type=Path, required=True, help="Folder with real/ and fake/ audio subfolders.")
     parser.add_argument("--model-name", type=str, default=None, help="Override SIGNET_AUDIO_MODEL.")
+    parser.add_argument("--audio-backend", choices=("wav2vec2", "xlsr_wild"), default="wav2vec2")
     parser.add_argument("--ml-mode", choices=("light", "real"), default="real")
     parser.add_argument("--output-json", type=Path, default=Path("ml/reports/audio_real_eval.json"))
     args = parser.parse_args()
@@ -72,7 +73,13 @@ def main() -> None:
     for path, label in samples:
         raw = path.read_bytes()
         t0 = time.perf_counter()
-        res = analyze_audio(raw, ml_mode=args.ml_mode, model_name=model_name)
+        res = analyze_audio(
+            raw,
+            ml_mode=args.ml_mode,
+            model_name=model_name,
+            audio_backend=args.audio_backend,
+            xlsr_threshold=settings.signet_xlsr_threshold,
+        )
         latencies_ms.append((time.perf_counter() - t0) * 1000.0)
         y_true.append(label)
         y_scores.append(float(res["overall_spoof_score"]))

@@ -47,6 +47,8 @@ export interface AIForensicsInfo {
   visual_score_bps: number | null;
   model_versions: Record<string, string | null>;
   active_models?: string[];
+  per_model_scores?: Record<string, number>;
+  disagreement_warning?: string | null;
   model_warning?: string | null;
   timeline_segments: SegmentScore[];
   frame_scores: FrameScore[];
@@ -114,6 +116,7 @@ export interface VerifyResponse {
     submitter: string | null;
     revoked: boolean;
     contract_address: string | null;
+    chain_id?: number | null;
     chain_mode: "on_chain" | "offline_fallback";
   };
   off_chain: {

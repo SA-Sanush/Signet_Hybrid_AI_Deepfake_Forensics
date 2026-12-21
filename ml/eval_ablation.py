@@ -74,6 +74,7 @@ def _to_markdown(rows: list[dict[str, object]]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Signet C2PA/AI/Dual-ViT/Hybrid ablation table.")
     parser.add_argument("--dataset-dir", type=Path, required=True)
+    parser.add_argument("--visual-backend", choices=("ensemble", "siglip_dinov2", "siglip_dinov2_onnx"), default="ensemble")
     parser.add_argument("--output-json", type=Path, default=Path("ml/reports/ablation_summary.json"))
     parser.add_argument("--output-md", type=Path, default=Path("ml/reports/ablation_summary.md"))
     args = parser.parse_args()
@@ -122,6 +123,13 @@ def main() -> None:
             primary_weight=cfg.signet_dima_weight,
             secondary_weight=cfg.signet_modern_weight,
             modern_temp=cfg.signet_modern_temp,
+            disagreement_threshold=cfg.signet_disagreement_threshold,
+            visual_backend=args.visual_backend,
+            plugin_model_dir=(
+                cfg.signet_siglip_dinov2_onnx_dir
+                if args.visual_backend == "siglip_dinov2_onnx"
+                else cfg.signet_siglip_dinov2_dir
+            ),
         )["overall_spoof_score"]
         hybrid = 1.0 if c2pa_flag >= 1.0 else dual
 

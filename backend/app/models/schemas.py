@@ -55,6 +55,8 @@ class AIForensicsInfo(BaseModel):
     visual_score_bps: int | None = Field(default=None, ge=0, le=10000)
     model_versions: dict[str, str | None] = Field(default_factory=dict)
     active_models: list[str] = Field(default_factory=list)
+    per_model_scores: dict[str, float] = Field(default_factory=dict)
+    disagreement_warning: str | None = None
     model_warning: str | None = None
     timeline_segments: list[SegmentScore] = Field(default_factory=list)
     frame_scores: list[FrameScore] = Field(default_factory=list)
@@ -255,3 +257,17 @@ class RagQueryResponse(BaseModel):
     mode: Literal["gemini_rag", "local_extractive_rag"]
     citations: list[RagCitation] = Field(default_factory=list)
     retrieved_precedents: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class AttachTxRequest(BaseModel):
+    tx_hash: str = Field(pattern=r"^0x[0-9a-fA-F]{64}$")
+    submitter: str | None = None
+
+
+class AttachTxResponse(BaseModel):
+    analysis_id: str
+    tx_hash: str
+    block_number: int | None = None
+    chain_id: int | None = None
+    submitter: str | None = None
+    verified_on_chain: bool

@@ -19,8 +19,20 @@ def run_ml_forensics(
     audio_res = None
     visual_res = None
 
+    plugin_dir = (
+        cfg.signet_siglip_dinov2_onnx_dir
+        if cfg.signet_visual_backend == "siglip_dinov2_onnx"
+        else cfg.signet_siglip_dinov2_dir
+    )
+
     if media_type == "audio":
-        audio_res = analyze_audio(data, ml_mode=ml_mode, model_name=cfg.signet_audio_model)
+        audio_res = analyze_audio(
+            data,
+            ml_mode=ml_mode,
+            model_name=cfg.signet_audio_model,
+            audio_backend=cfg.signet_audio_backend,
+            xlsr_threshold=cfg.signet_xlsr_threshold,
+        )
     elif media_type == "image":
         visual_res = analyze_visual(
             data,
@@ -31,6 +43,9 @@ def run_ml_forensics(
             primary_weight=cfg.signet_dima_weight,
             secondary_weight=cfg.signet_modern_weight,
             modern_temp=cfg.signet_modern_temp,
+            disagreement_threshold=cfg.signet_disagreement_threshold,
+            visual_backend=cfg.signet_visual_backend,
+            plugin_model_dir=plugin_dir,
         )
     elif media_type == "video":
         visual_res = analyze_visual(
@@ -42,15 +57,26 @@ def run_ml_forensics(
             primary_weight=cfg.signet_dima_weight,
             secondary_weight=cfg.signet_modern_weight,
             modern_temp=cfg.signet_modern_temp,
+            disagreement_threshold=cfg.signet_disagreement_threshold,
+            visual_backend=cfg.signet_visual_backend,
+            plugin_model_dir=plugin_dir,
         )
         try:
-            audio_res = analyze_audio(data, ml_mode=ml_mode, model_name=cfg.signet_audio_model)
+            audio_res = analyze_audio(
+                data,
+                ml_mode=ml_mode,
+                model_name=cfg.signet_audio_model,
+                audio_backend=cfg.signet_audio_backend,
+                xlsr_threshold=cfg.signet_xlsr_threshold,
+            )
         except Exception:
             # Silent video streams without an audio track are valid
             audio_res = None
 
     scores = []
     active_models: list[str] = []
+    per_model_scores: dict[str, float] = {}
+    disagreement_warning: str | None = None
     model_warning: str | None = None
     if audio_res is not None:
         scores.append(audio_res["ai_spoof_score_bps"])
@@ -59,6 +85,8 @@ def run_ml_forensics(
     if visual_res is not None:
         scores.append(visual_res["ai_spoof_score_bps"])
         active_models.extend(visual_res.get("active_models") or [])
+        per_model_scores = visual_res.get("per_model_scores") or {}
+        disagreement_warning = visual_res.get("disagreement_warning")
         model_warning = visual_res.get("model_warning")
 
     combined_bps = int(round(sum(scores) / len(scores))) if scores else 0
@@ -76,6 +104,8 @@ def run_ml_forensics(
             "visual": visual_res["model_version"] if visual_res else None,
         },
         active_models=active_models,
+        per_model_scores=per_model_scores,
+        disagreement_warning=disagreement_warning,
         model_warning=model_warning,
         timeline_segments=audio_res["timeline_segments"] if audio_res else [],
         frame_scores=visual_res["frame_scores"] if visual_res else [],

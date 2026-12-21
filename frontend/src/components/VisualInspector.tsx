@@ -17,6 +17,8 @@ export function VisualInspector({
 }: VisualInspectorProps) {
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [showHeatmap, setShowHeatmap] = useState<boolean>(false);
+  const [wipePercent, setWipePercent] = useState<number>(50);
+  const [heatmapOpacity, setHeatmapOpacity] = useState<number>(80);
 
   const heatmapSrc =
     typeof visualFeatures.saliency_heatmap_b64 === "string"
@@ -44,7 +46,7 @@ export function VisualInspector({
             <ContextualHint
               title="Visual Key-Frame Inspector"
               whatItDoes="Samples up to 8 key-frames and runs dual Vision Transformer + Error Level Analysis."
-              whatToDo="Toggle Saliency Heatmap to see spatial ELA/Laplacian hotspots."
+              whatToDo="Toggle Saliency Heatmap and drag the wipe slider to compare original pixels against ELA/HF hotspots."
             />
           </div>
           <p className="mt-0.5 text-xs text-secondary">
@@ -61,28 +63,77 @@ export function VisualInspector({
                 : "bg-recessed text-ink hover:bg-stone/50"
             }`}
           >
-            {showHeatmap ? "Hide Saliency Heatmap" : "Overlay Saliency Heatmap"}
+            {showHeatmap ? "Hide Wipe Slider" : "Overlay Saliency Heatmap"}
           </button>
         )}
       </div>
 
       <div className="grid gap-5 md:grid-cols-2">
-        <div className="relative flex items-center justify-center overflow-hidden rounded-2xl bg-canvas p-3">
+        <div className="flex flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-canvas p-3">
           {previewUrl && mediaType === "image" ? (
-            <div className="relative inline-block">
-              <img
-                src={previewUrl}
-                alt={`Forensic preview of ${file.name}`}
-                className="max-h-64 w-auto rounded-xl object-contain"
-              />
-              {showHeatmap && heatmapSrc && (
+            <>
+              <div className="relative inline-block select-none">
                 <img
-                  src={heatmapSrc}
-                  alt="Artifact saliency heatmap overlay"
-                  className="pointer-events-none absolute inset-0 h-full w-full rounded-xl object-fill opacity-85 mix-blend-multiply"
+                  src={previewUrl}
+                  alt={`Forensic preview of ${file.name}`}
+                  className="max-h-64 w-auto rounded-xl object-contain"
                 />
+                {showHeatmap && heatmapSrc && (
+                  <>
+                    <div
+                      className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl"
+                      style={{ clipPath: `inset(0 0 0 ${wipePercent}%)` }}
+                    >
+                      <img
+                        src={heatmapSrc}
+                        alt="Artifact saliency heatmap overlay"
+                        className="h-full w-full object-fill mix-blend-multiply"
+                        style={{ opacity: heatmapOpacity / 100 }}
+                      />
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-0 top-0 w-0.5 bg-surface shadow-[0_0_6px_rgba(24,23,21,0.45)]"
+                      style={{ left: `${wipePercent}%` }}
+                    >
+                      <span className="absolute left-1/2 top-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-stone bg-surface text-[10px] font-bold text-ink shadow-sm">
+                        ↔
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+              {showHeatmap && heatmapSrc && (
+                <div className="flex w-full max-w-xs flex-col gap-1.5 px-1 text-[11px] text-secondary">
+                  <label className="flex items-center justify-between gap-2">
+                    <span>Wipe (Original ↔ Heatmap)</span>
+                    <span className="font-mono tabular-nums text-ink">{wipePercent}%</span>
+                  </label>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={wipePercent}
+                    aria-label="Before and after saliency heatmap wipe slider"
+                    onChange={(e) => setWipePercent(Number(e.target.value))}
+                    className="h-1.5 w-full cursor-pointer accent-bronze"
+                  />
+                  <label className="flex items-center justify-between gap-2 pt-1">
+                    <span>Heatmap Opacity</span>
+                    <span className="font-mono tabular-nums text-ink">{heatmapOpacity}%</span>
+                  </label>
+                  <input
+                    type="range"
+                    min={15}
+                    max={100}
+                    value={heatmapOpacity}
+                    aria-label="Saliency heatmap opacity"
+                    onChange={(e) => setHeatmapOpacity(Number(e.target.value))}
+                    className="h-1.5 w-full cursor-pointer accent-slate"
+                  />
+                </div>
               )}
-            </div>
+            </>
           ) : previewUrl ? (
             <video
               src={previewUrl}

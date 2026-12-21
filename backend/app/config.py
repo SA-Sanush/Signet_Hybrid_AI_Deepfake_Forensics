@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     signet_private_key: str = ""
     signet_contract_address: str = ""
     signet_ml_mode: Literal["light", "real"] = "light"
+    signet_visual_backend: Literal["ensemble", "siglip_dinov2", "siglip_dinov2_onnx"] = "ensemble"
+    signet_audio_backend: Literal["wav2vec2", "xlsr_wild"] = "wav2vec2"
+    signet_xlsr_threshold: float = 0.15
+    signet_siglip_dinov2_dir: str = ""
+    signet_siglip_dinov2_onnx_dir: str = ""
+    signet_disagreement_threshold: float = 0.35
     signet_audio_model: str = "Sara1708/deepfake-audio-wav2vec2"
     signet_visual_model: str = "dima806/deepfake_vs_real_image_detection"
     signet_general_ai_visual_model: str = (
@@ -36,6 +42,7 @@ class Settings(BaseSettings):
     signet_modern_weight: float = 0.5
     signet_ai_threshold: float = 0.5
     signet_modern_temp: float = 1.0
+    signet_allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
     signet_database_url: str = "sqlite:///./signet.db"
     signet_max_upload_bytes: int = 25 * 1024 * 1024  # 25 MB
     signet_api_key: str = ""

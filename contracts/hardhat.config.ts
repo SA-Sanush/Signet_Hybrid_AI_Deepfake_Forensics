@@ -5,6 +5,7 @@ import * as dotenv from "dotenv";
 dotenv.config();
 
 const SEPOLIA_RPC_URL = process.env.SEPOLIA_RPC_URL || "";
+const BASE_SEPOLIA_RPC_URL = process.env.BASE_SEPOLIA_RPC_URL || "https://sepolia.base.org";
 const AMOY_RPC_URL = process.env.AMOY_RPC_URL || "";
 const DEPLOYER_PRIVATE_KEY = process.env.DEPLOYER_PRIVATE_KEY || "";
 
@@ -32,10 +33,16 @@ const config: HardhatUserConfig = {
       ? {
           sepolia: {
             url: SEPOLIA_RPC_URL,
+            chainId: 11155111,
             accounts,
           },
         }
       : {}),
+    baseSepolia: {
+      url: BASE_SEPOLIA_RPC_URL,
+      chainId: 84532,
+      accounts,
+    },
     ...(AMOY_RPC_URL
       ? {
           amoy: {
@@ -44,6 +51,15 @@ const config: HardhatUserConfig = {
           },
         }
       : {}),
+  },
+  sourcify: {
+    enabled: true,
+  },
+  etherscan: {
+    apiKey: {
+      sepolia: process.env.ETHERSCAN_API_KEY || "",
+      baseSepolia: process.env.BASESCAN_API_KEY || process.env.ETHERSCAN_API_KEY || "",
+    },
   },
 };
 

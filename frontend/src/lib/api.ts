@@ -191,3 +191,23 @@ export function getVaultDecryptUrl(analysisId: string): string {
 export function getExportDossierUrl(analysisId: string): string {
   return `${API_BASE}/api/v1/export/${encodeURIComponent(analysisId)}`;
 }
+
+export async function attachUserWalletTx(
+  analysisId: string,
+  txHash: string,
+  submitter?: string
+): Promise<{
+  analysis_id: string;
+  tx_hash: string;
+  block_number: number | null;
+  chain_id: number | null;
+  submitter: string | null;
+  verified_on_chain: boolean;
+}> {
+  const res = await fetch(`${API_BASE}/api/v1/records/${encodeURIComponent(analysisId)}/attach-tx`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tx_hash: txHash, submitter }),
+  });
+  return handleResponse(res);
+}

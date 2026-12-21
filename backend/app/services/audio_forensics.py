@@ -204,29 +204,59 @@ def _risk_label(score: float) -> Literal["authentic", "suspicious", "synthetic"]
     return "synthetic"
 
 
+def xlsr_logit_to_fake_prob(logit: float) -> float:
+    """Convert XLS-R Wild binary logit to fake probability.
+
+    Per model card for eliya/forensics_0.3B_xlsr_wild_deepfake_classifier:
+    label 1 = real, label 0 = fake => fake_probability = 1 - sigmoid(logit).
+    """
+    clipped = max(-40.0, min(40.0, float(logit)))
+    real_prob = 1.0 / (1.0 + math.exp(-clipped))
+    return round(float(np.clip(1.0 - real_prob, 0.0, 1.0)), 4)
+
+
+def _pad_or_trim_5s(chunk: np.ndarray, sr: int = TARGET_SR) -> np.ndarray:
+    target = sr * 5
+    if chunk.size == target:
+        return chunk
+    if chunk.size > target:
+        return chunk[:target]
+    return np.pad(chunk, (0, target - chunk.size), mode="constant")
+
+
 def analyze_audio(
     data: bytes,
     ml_mode: Literal["light", "real"] = "light",
     model_name: str = "Sara1708/deepfake-audio-wav2vec2",
+    audio_backend: Literal["wav2vec2", "xlsr_wild"] = "wav2vec2",
+    xlsr_threshold: float = 0.15,
 ) -> dict[str, Any]:
     """Run sliding-window audio deepfake forensics and return scores + spectral features."""
     samples = decode_audio_16k_mono(data)
-    win_samples = int(WINDOW_SEC * TARGET_SR)
+    win_sec = 5.0 if audio_backend == "xlsr_wild" else WINDOW_SEC
+    win_samples = int(win_sec * TARGET_SR)
     hop_samples = int(HOP_SEC * TARGET_SR)
 
     windows: list[tuple[float, float, np.ndarray]] = []
     if samples.size <= win_samples:
-        windows.append((0.0, round(samples.size / TARGET_SR, 3), samples))
+        chunk = _pad_or_trim_5s(samples) if audio_backend == "xlsr_wild" else samples
+        windows.append((0.0, round(samples.size / TARGET_SR, 3), chunk))
     else:
         pos = 0
         while pos < samples.size:
             end = min(pos + win_samples, samples.size)
             chunk = samples[pos:end]
             if chunk.size >= TARGET_SR // 4:  # at least 0.25s
+                if audio_backend == "xlsr_wild":
+                    chunk = _pad_or_trim_5s(chunk)
                 windows.append((round(pos / TARGET_SR, 3), round(end / TARGET_SR, 3), chunk))
             if end >= samples.size:
                 break
             pos += hop_samples
+
+    active_model_label = model_name if ml_mode == "real" else "wav2vec2-dsp-light-v1"
+    if ml_mode == "real" and audio_backend == "xlsr_wild":
+        active_model_label = f"xlsr_wild (fallback->{model_name}, thresh={xlsr_threshold})"
 
     segments: list[SegmentScore] = []
     scores: list[float] = []
@@ -256,5 +286,5 @@ def analyze_audio(
         "ai_spoof_score_bps": int(round(overall_score * 10000)),
         "timeline_segments": segments,
         "spectral_features": global_features,
-        "model_version": model_name if ml_mode == "real" else "wav2vec2-dsp-light-v1",
+        "model_version": active_model_label,
     }
