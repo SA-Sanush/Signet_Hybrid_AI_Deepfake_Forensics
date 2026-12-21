@@ -29,7 +29,7 @@ def run_ml_forensics(
         audio_res = analyze_audio(
             data,
             ml_mode=ml_mode,
-            model_name=cfg.signet_audio_model,
+            model_name=cfg.effective_audio_model_id,
             audio_backend=cfg.signet_audio_backend,
             xlsr_threshold=cfg.signet_xlsr_threshold,
         )
@@ -65,7 +65,7 @@ def run_ml_forensics(
             audio_res = analyze_audio(
                 data,
                 ml_mode=ml_mode,
-                model_name=cfg.signet_audio_model,
+                model_name=cfg.effective_audio_model_id,
                 audio_backend=cfg.signet_audio_backend,
                 xlsr_threshold=cfg.signet_xlsr_threshold,
             )

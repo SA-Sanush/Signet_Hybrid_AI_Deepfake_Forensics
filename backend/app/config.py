@@ -31,7 +31,8 @@ class Settings(BaseSettings):
     signet_siglip_dinov2_dir: str = ""
     signet_siglip_dinov2_onnx_dir: str = ""
     signet_disagreement_threshold: float = 0.35
-    signet_audio_model: str = "Sara1708/deepfake-audio-wav2vec2"
+    signet_audio_model_id: str = "Gustking/wav2vec2-large-xlsr-deepfake-audio-classification"
+    signet_audio_model: str = ""  # deprecated alias for signet_audio_model_id
     signet_visual_model: str = "dima806/deepfake_vs_real_image_detection"
     signet_general_ai_visual_model: str = (
         str(Path(__file__).resolve().parent.parent.parent / "ml" / "checkpoints" / "signet_vit_modern")
@@ -85,6 +86,14 @@ class Settings(BaseSettings):
             "Persistent SIGNET_VAULT_KEY (or SIGNET_AES_KEY_HEX) must be set when SIGNET_ENV != 'dev'. "
             "Refusing to generate an ephemeral key in production."
         )
+
+
+    @property
+    def effective_audio_model_id(self) -> str:
+        """Resolve audio HF repo ID, honoring legacy SIGNET_AUDIO_MODEL when explicitly set."""
+        if self.signet_audio_model.strip() and not os.environ.get("SIGNET_AUDIO_MODEL_ID"):
+            return self.signet_audio_model.strip()
+        return self.signet_audio_model_id.strip()
 
 
 @lru_cache

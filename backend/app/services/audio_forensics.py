@@ -1,6 +1,8 @@
 import io
+import logging
 import math
 import os
+import re
 import subprocess
 import tempfile
 from functools import lru_cache
@@ -13,10 +15,17 @@ from scipy import signal
 from app.models.schemas import SegmentScore
 from app.services.exceptions import CorruptMediaError
 
+logger = logging.getLogger(__name__)
+
 TARGET_SR = 16_000
 WINDOW_SEC = 2.0
 HOP_SEC = 0.5
 FFMPEG_TIMEOUT_SEC = 20
+DEFAULT_AUDIO_MODEL_ID = "Gustking/wav2vec2-large-xlsr-deepfake-audio-classification"
+
+_FAKE_LABEL_TOKENS = frozenset({"fake", "deepfake", "spoof", "synthetic", "ai"})
+_REAL_LABEL_TOKENS = frozenset({"real", "bonafide", "human", "genuine"})
+_LABEL_SPLIT_RE = re.compile(r"[^a-z]+")
 
 
 def _decode_with_ffmpeg(data: bytes) -> tuple[np.ndarray, int]:
@@ -166,33 +175,69 @@ def _load_real_audio_model(model_name: str):
     import torch  # lazy import strictly for SIGNET_ML_MODE=real
     from transformers import AutoFeatureExtractor, AutoModelForAudioClassification
 
-    try:
-        extractor = AutoFeatureExtractor.from_pretrained(model_name)
-        model = AutoModelForAudioClassification.from_pretrained(model_name)
-    except Exception:
-        extractor = AutoFeatureExtractor.from_pretrained("facebook/wav2vec2-base")
-        model = AutoModelForAudioClassification.from_pretrained("facebook/wav2vec2-base")
+    extractor = AutoFeatureExtractor.from_pretrained(model_name)
+    model = AutoModelForAudioClassification.from_pretrained(model_name)
     model.eval()
-    return extractor, model, torch
-
-
-def _pick_spoof_index(model: Any) -> int:
     id2label = getattr(getattr(model, "config", None), "id2label", None) or {}
-    for idx, label in id2label.items():
-        low = str(label).lower()
-        if any(k in low for k in ("fake", "spoof", "synthetic", "deepfake")):
-            return int(idx)
-    return 1
+    fake_idx = resolve_fake_label_index(id2label)
+    logger.info(
+        "Loaded real-mode audio model=%s id2label=%s resolved_fake_idx=%d",
+        model_name,
+        id2label,
+        fake_idx,
+    )
+    return extractor, model, torch, fake_idx
+
+
+def resolve_fake_label_index(id2label: dict[Any, Any] | None) -> int:
+    """Resolve the binary fake/spoof class index from model.config.id2label.
+
+    Inspects labels case-insensitively against fake keywords first; if only a
+    real/bonafide/human/genuine label is present in a binary mapping, returns
+    the opposite index. Raises ValueError loudly if neither set matches.
+    """
+    mapping = id2label or {}
+    if not mapping:
+        raise ValueError("Cannot resolve fake label index: model.config.id2label is empty.")
+
+    normalized: dict[int, tuple[str, set[str]]] = {}
+    for raw_idx, raw_label in mapping.items():
+        idx = int(raw_idx)
+        low = str(raw_label).lower()
+        tokens = {t for t in _LABEL_SPLIT_RE.split(low) if t}
+        normalized[idx] = (low, tokens)
+
+    for idx in sorted(normalized):
+        _, tokens = normalized[idx]
+        if tokens & _FAKE_LABEL_TOKENS:
+            return idx
+
+    for idx in sorted(normalized):
+        low, tokens = normalized[idx]
+        if (tokens & _REAL_LABEL_TOKENS) or "bona fide" in low:
+            others = [other for other in sorted(normalized) if other != idx]
+            if len(others) == 1:
+                return others[0]
+            if others:
+                raise ValueError(
+                    f"Ambiguous non-binary id2label with real label at index {idx}: {mapping}"
+                )
+
+    raise ValueError(
+        f"Unable to resolve fake/spoof label index from id2label={mapping}. "
+        f"Expected keywords in {sorted(_FAKE_LABEL_TOKENS)} or {sorted(_REAL_LABEL_TOKENS)}."
+    )
 
 
 def _real_score_chunk(chunk: np.ndarray, model_name: str) -> float:
-    extractor, model, torch = _load_real_audio_model(model_name)
+    extractor, model, torch, fake_idx = _load_real_audio_model(model_name)
     inputs = extractor(chunk, sampling_rate=TARGET_SR, return_tensors="pt", padding=True)
     with torch.no_grad():
         logits = model(**inputs).logits
         probs = torch.softmax(logits, dim=-1).squeeze(0).cpu().numpy()
-    idx = _pick_spoof_index(model)
-    spoof_prob = float(probs[idx]) if probs.size > idx else float(probs[0])
+    if fake_idx >= probs.size or fake_idx < 0:
+        raise ValueError(f"Resolved fake_idx={fake_idx} out of bounds for logits size={probs.size}.")
+    spoof_prob = float(probs[fake_idx])
     return round(float(np.clip(spoof_prob, 0.0, 1.0)), 4)
 
 
@@ -227,7 +272,7 @@ def _pad_or_trim_5s(chunk: np.ndarray, sr: int = TARGET_SR) -> np.ndarray:
 def analyze_audio(
     data: bytes,
     ml_mode: Literal["light", "real"] = "light",
-    model_name: str = "Sara1708/deepfake-audio-wav2vec2",
+    model_name: str = DEFAULT_AUDIO_MODEL_ID,
     audio_backend: Literal["wav2vec2", "xlsr_wild"] = "wav2vec2",
     xlsr_threshold: float = 0.15,
 ) -> dict[str, Any]:

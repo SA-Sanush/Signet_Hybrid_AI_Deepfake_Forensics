@@ -148,3 +148,39 @@ def test_merkle_tree_sorted_pair_keccak_and_proofs():
 
     tampered = "0x" + hashlib.sha256(b"tampered").hexdigest()
     assert verify_merkle_proof(root, tampered, proofs[leaf_a]) is False
+
+
+def test_resolve_fake_label_index_orderings_and_errors():
+    import pytest
+
+    from app.services.audio_forensics import resolve_fake_label_index
+
+    assert resolve_fake_label_index({0: "real", 1: "fake"}) == 1
+    assert resolve_fake_label_index({0: "fake", 1: "real"}) == 0
+    assert resolve_fake_label_index({"0": "Deepfake", "1": "Human"}) == 0
+    assert resolve_fake_label_index({0: "bonafide", 1: "other"}) == 1
+    assert resolve_fake_label_index({0: "other", 1: "genuine"}) == 0
+    assert resolve_fake_label_index({0: "bona fide", 1: "unlabeled"}) == 1
+
+    with pytest.raises(ValueError, match="Unable to resolve"):
+        resolve_fake_label_index({0: "LABEL_0", 1: "LABEL_1"})
+    with pytest.raises(ValueError, match="empty"):
+        resolve_fake_label_index({})
+
+
+def test_local_model_manifest_integrity_if_present():
+    import pytest
+
+    from app.services.visual_forensics import verify_local_model_integrity
+
+    ckpt_dir = ROOT / "ml" / "checkpoints" / "signet_vit_modern"
+    weights = ckpt_dir / "model.safetensors"
+    manifest = ckpt_dir / "model_manifest.json"
+    if not weights.is_file() or not manifest.is_file():
+        pytest.skip("Local gitignored signet_vit_modern checkpoint/manifest not present.")
+
+    assert verify_local_model_integrity(str(ckpt_dir)) == "verified"
+    with TestClient(app) as client:
+        res = client.get("/health/ready")
+        assert res.status_code == 200
+        assert res.json().get("model_integrity") == "verified"

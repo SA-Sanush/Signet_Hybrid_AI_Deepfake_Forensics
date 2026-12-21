@@ -392,7 +392,7 @@ def run_benchmark(dataset_dir: Path | None, generate_demo: bool) -> dict[str, An
             y_true, y_score, bps_list = [], [], []
             for raw_bytes, lbl in audio_samples:
                 degraded = xform(raw_bytes)
-                res = analyze_audio(degraded, ml_mode=ml_mode, model_name=settings.signet_audio_model)
+                res = analyze_audio(degraded, ml_mode=ml_mode, model_name=settings.effective_audio_model_id)
                 y_true.append(lbl)
                 y_score.append(res["overall_spoof_score"])
                 bps_list.append(res["ai_spoof_score_bps"])
@@ -461,7 +461,7 @@ def run_benchmark(dataset_dir: Path | None, generate_demo: bool) -> dict[str, An
                 tamper_detected_c2pa += 1
             # AI-only does not flag a 1-byte tail flip on a genuine file
             if mime.startswith("audio/"):
-                ai_res = analyze_audio(tampered, ml_mode=ml_mode, model_name=settings.signet_audio_model)
+                ai_res = analyze_audio(tampered, ml_mode=ml_mode, model_name=settings.effective_audio_model_id)
             else:
                 ai_res = analyze_visual(tampered, media_type="image", ml_mode=ml_mode, model_name=settings.signet_visual_model)
             if ai_res["overall_spoof_score"] >= 0.5:
@@ -487,7 +487,7 @@ def run_benchmark(dataset_dir: Path | None, generate_demo: bool) -> dict[str, An
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "ml_mode": ml_mode,
-        "audio_model": settings.signet_audio_model if ml_mode == "real" else "wav2vec2-dsp-light-v1",
+        "audio_model": settings.effective_audio_model_id if ml_mode == "real" else "wav2vec2-dsp-light-v1",
         "visual_model": (
             f"{settings.signet_visual_model} + {settings.signet_general_ai_visual_model}"
             if ml_mode == "real"

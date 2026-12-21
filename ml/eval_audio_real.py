@@ -41,7 +41,7 @@ def compute_eer(y_true: list[int], y_scores: list[float]) -> float:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate real-mode Wav2Vec 2.0 audio detector.")
     parser.add_argument("--dataset-dir", type=Path, required=True, help="Folder with real/ and fake/ audio subfolders.")
-    parser.add_argument("--model-name", type=str, default=None, help="Override SIGNET_AUDIO_MODEL.")
+    parser.add_argument("--model-name", type=str, default=None, help="Override SIGNET_AUDIO_MODEL_ID.")
     parser.add_argument("--audio-backend", choices=("wav2vec2", "xlsr_wild"), default="wav2vec2")
     parser.add_argument("--ml-mode", choices=("light", "real"), default="real")
     parser.add_argument("--output-json", type=Path, default=Path("ml/reports/audio_real_eval.json"))
@@ -53,7 +53,7 @@ def main() -> None:
         raise FileNotFoundError(f"Expected 'real/' and 'fake/' folders inside {args.dataset_dir}")
 
     settings = get_settings()
-    model_name = args.model_name or settings.signet_audio_model
+    model_name = args.model_name or settings.effective_audio_model_id
 
     samples: list[tuple[Path, int]] = []
     for p in sorted(real_dir.rglob("*")):

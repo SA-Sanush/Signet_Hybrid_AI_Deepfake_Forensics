@@ -85,7 +85,11 @@ Defaults stay untouched (`ensemble` visual + `wav2vec2` audio). Opt-in adapters 
   - `siglip_dinov2`: `Bombek1/ai-image-detector-siglip-dinov2` (requires optional `timm`/`peft` + `SIGNET_SIGLIP_DINOV2_DIR`).
   - `siglip_dinov2_onnx`: `kilianssl/ai-picture-detector` split CPU int8 graphs (`384×384` bilinear `[-1, 1]` SigLIP2, `392×392` bicubic ImageNet DINOv2; requires `onnxruntime` + `SIGNET_SIGLIP_DINOV2_ONNX_DIR`).
   - *Caveats:* Photographic focus; weaker below `128×128 px`; ~9% FPR on cluttered COCO-style photos; quantized graphs can false-alarm on filtered selfies/portrait mode/heavy HDR.
-- **Audio (`SIGNET_AUDIO_BACKEND=wav2vec2|xlsr_wild`):**
+- **Audio (`SIGNET_AUDIO_BACKEND=wav2vec2|xlsr_wild`, `SIGNET_AUDIO_MODEL_ID`):**
+  - Default `wav2vec2` model: `Gustking/wav2vec2-large-xlsr-deepfake-audio-classification` (Safetensors `AutoModelForAudioClassification`, `Wav2Vec2-XLS-R-300M` fine-tuned on ASVspoof 2019; `id2label` resolved dynamically).
+  - Optional alternatives:
+    - `garystafford/wav2vec2-deepfake-voice-detector` (transfer-learned from `Gustking` on 1,866 modern TTS clips; small 187-clip validation set)
+    - `MelodyMachine/Deepfake-audio-detection-V2` (lighter 378 MB `wav2vec2-base` `apache-2.0`; self-reported accuracy only)
   - `xlsr_wild`: `eliya/forensics_0.3B_xlsr_wild_deepfake_classifier` (`1 = real`, `0 = fake` => `fake_prob = 1 - sigmoid(logit)`, 5 s chunks, configurable `SIGNET_XLSR_THRESHOLD=0.15`).
   ```bash
   SIGNET_ML_MODE=real backend/.venv/bin/python ml/eval_ablation.py --dataset-dir /path/to/images --visual-backend ensemble
