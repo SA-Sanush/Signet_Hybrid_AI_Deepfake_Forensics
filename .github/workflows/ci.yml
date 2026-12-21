@@ -1,0 +1,80 @@
+name: Signet Unified CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout (SHA-256 safe)
+        working-directory: .
+        run: git clone --depth=1 "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libsndfile1
+      - run: pip install --upgrade pip && pip install -r requirements.txt
+      - run: SIGNET_ML_MODE=light pytest -v tests
+
+  contracts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - name: Checkout (SHA-256 safe)
+        working-directory: .
+        run: git clone --depth=1 "${{ github.server_url }}/${{ github.repository }}.git" .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+      - run: npm ci
+      - run: CI=true npx hardhat test
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout (SHA-256 safe)
+        working-directory: .
+        run: git clone --depth=1 "${{ github.server_url }}/${{ github.repository }}.git" .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit && npm run build
+
+  slither:
+    runs-on: ubuntu-latest
+    continue-on-error: true  # Informational initially until solc version pinning is tuned
+    steps:
+      - name: Checkout (SHA-256 safe)
+        run: git clone --depth=1 "${{ github.server_url }}/${{ github.repository }}.git" .
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install slither-analyzer solc-select && solc-select install 0.8.24 && solc-select use 0.8.24
+      - run: cd contracts && npm ci && slither contracts/ --exclude-dependencies
+
+  docker-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (SHA-256 safe)
+        run: git clone --depth=1 "${{ github.server_url }}/${{ github.repository }}.git" .
+      - run: docker build -t signet-backend:ci ./backend

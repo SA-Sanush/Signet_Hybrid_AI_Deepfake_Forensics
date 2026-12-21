@@ -1,5 +1,7 @@
 import base64
+import hashlib
 import io
+import json
 import logging
 import os
 import re
@@ -11,6 +13,35 @@ from typing import Any, Literal
 import cv2
 import numpy as np
 from PIL import Image, ImageChops
+
+# Guard against decompression bombs
+Image.MAX_IMAGE_PIXELS = 40_000_000
+
+
+def verify_local_model_integrity(model_ref: str) -> str:
+    """Verify SHA-256 of local model.safetensors against model_manifest.json if present."""
+    p = Path(model_ref)
+    weights = p / "model.safetensors" if p.is_dir() else p
+    if not weights.is_file():
+        return "missing"
+    manifest_path = weights.parent / "model_manifest.json"
+    if not manifest_path.is_file():
+        return "unmanifested"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        expected = str(manifest.get("sha256", "")).lower()
+        h = hashlib.sha256()
+        with weights.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                h.update(chunk)
+        actual = "0x" + h.hexdigest()
+        if actual.lower() == expected:
+            return "verified"
+        logger.error("MODEL INTEGRITY MISMATCH for %s (expected=%s actual=%s)", weights, expected, actual)
+        return "mismatch"
+    except Exception as exc:
+        logger.warning("Could not verify model manifest for %s: %s", weights, exc)
+        return "mismatch"
 
 from app.models.schemas import FrameScore
 from app.services.exceptions import CorruptMediaError

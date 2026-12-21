@@ -17,6 +17,13 @@ flowchart LR
     BENCH["FFmpeg Codec Sweep & 1-Byte Tamper Suite"] --> API
 ```
 
+## Architecture & Security Documentation
+See [docs/ARCHITECTURE_AND_SECURITY.md](docs/ARCHITECTURE_AND_SECURITY.md) for the full Mermaid sequence diagram, STRIDE threat matrix, and dataset provenance/license table.
+
+- **Additive Merkle Batch Contract:** `contracts/contracts/SignetMerkleBatch.sol` anchors sorted-pair `keccak256` batch roots with optional `parentRoot` chaining (`POST /api/v1/batch/merkle`). `SignetRegistry.sol` remains unmodified.
+- **C2PA 2.5 Soft Binding Resolution API:** `GET /.well-known/c2pa-soft-binding-resolution`, `GET /services/capabilities`, `POST /v1/matches/byContent`, `GET|POST /v1/matches/byBinding`, and SSRF-safe `GET /v1/matches/byReference`.
+- **Model-Weight Provenance Sidecar:** Run `backend/.venv/bin/python ml/sign_model_manifest.py sign --weights ml/checkpoints/signet_vit_modern/model.safetensors` to generate a SHA-256 JSON-LD sidecar verified automatically by `GET /health/ready` (`model_integrity`).
+
 ## Monorepo Layout
 - `contracts/` — Solidity `^0.8.24` `SignetRegistry.sol`, Hardhat TypeScript config, deploy script, and unit tests.
 - `backend/` — FastAPI, `c2pa-python`, `cryptography` (AES-256-GCM), `web3.py`, SQLAlchemy/SQLite, and `pytest` suite.

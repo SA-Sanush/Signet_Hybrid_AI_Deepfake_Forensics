@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     signet_ai_threshold: float = 0.5
     signet_modern_temp: float = 1.0
     signet_allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
+    signet_enable_by_reference: bool = False
+    signet_rate_limit_per_min: int = 60
     signet_database_url: str = "sqlite:///./signet.db"
     signet_max_upload_bytes: int = 25 * 1024 * 1024  # 25 MB
     signet_api_key: str = ""

@@ -1,13 +1,15 @@
 import json
 import re
 import secrets
+import time
 import uuid
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Response, UploadFile, status
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -54,6 +56,9 @@ from app.services.crypto_vault import (
 )
 from app.services.ml_client import run_ml_forensics
 from app.services.rag_engine import query_forensic_rag
+from app.routers import soft_binding
+from app.services.merkle import build_merkle_tree
+from app.services.visual_forensics import verify_local_model_integrity
 from app.services.verdict_engine import compute_confidence, compute_verdict, compute_verdict_details
 
 ALLOWED_EXTENSIONS: dict[str, Literal["audio", "video", "image"]] = {
@@ -120,6 +125,32 @@ async def _security_headers(request, call_next):
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     return response
 
+
+_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+_RATE_LIMITED_PATHS = {"/api/v1/analyze", "/api/v1/rag/query", "/v1/matches/byContent"}
+
+
+@app.middleware("http")
+async def _rate_limit_middleware(request: Request, call_next):
+    if request.url.path in _RATE_LIMITED_PATHS:
+        limit = get_settings().signet_rate_limit_per_min
+        if limit > 0:
+            now = time.monotonic()
+            ip = (request.client.host if request.client else "unknown") or "unknown"
+            bucket = _RATE_BUCKETS[ip]
+            while bucket and now - bucket[0] > 60.0:
+                bucket.popleft()
+            if len(bucket) >= limit:
+                return JSONResponse(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    content={"detail": f"Rate limit exceeded ({limit} requests/min). Please retry shortly."},
+                )
+            bucket.append(now)
+    return await call_next(request)
+
+
+app.include_router(soft_binding.router)
+
 _REPORTS_DIR = Path(__file__).resolve().parent.parent.parent / "ml" / "reports"
 if _REPORTS_DIR.exists():
     app.mount("/static/benchmarks", StaticFiles(directory=str(_REPORTS_DIR)), name="benchmarks")
@@ -141,6 +172,29 @@ def _sanitize_filename(filename: str | None) -> str:
     base = Path(filename or "upload.bin").name
     cleaned = _SAFE_NAME_RE.sub("_", base).strip("._")
     return cleaned[:200] or "upload.bin"
+
+
+def _validate_magic_bytes(data: bytes, ext: str) -> bool:
+    """Pure-Python magic-byte signature validation (no OS libmagic dependency)."""
+    if len(data) < 4:
+        return False
+    if ext == ".png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext in {".jpg", ".jpeg"}:
+        return data.startswith(b"\xff\xd8\xff")
+    if ext == ".webp":
+        return len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    if ext == ".wav":
+        return len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE"
+    if ext == ".flac":
+        return data.startswith(b"fLaC")
+    if ext == ".ogg":
+        return data.startswith(b"OggS")
+    if ext == ".mp3":
+        return data.startswith(b"ID3") or (data[0] == 0xFF and (data[1] & 0xE0) == 0xE0)
+    if ext == ".mp4":
+        return len(data) >= 12 and data[4:8] == b"ftyp"
+    return True
 
 
 async def _read_and_validate_upload(
@@ -167,6 +221,11 @@ async def _read_and_validate_upload(
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"File exceeds maximum allowed size of {settings.signet_max_upload_bytes} bytes.",
+        )
+    if not _validate_magic_bytes(data, ext):
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=f"File contents do not match declared '{ext}' magic-byte signature.",
         )
 
     media_type = ALLOWED_EXTENSIONS[ext]
@@ -212,6 +271,11 @@ def health_ready(
     if settings.signet_general_ai_visual_model.startswith("/"):
         ckpt_ok = ckpt_path.is_dir() and (ckpt_path / "model.safetensors").exists()
 
+    model_integrity = (
+        verify_local_model_integrity(settings.signet_general_ai_visual_model)
+        if settings.signet_general_ai_visual_model.startswith("/")
+        else "remote_hf"
+    )
     ready = db_ok and (has_persistent_key or not is_prod)
     body = {
         "status": "ready" if ready else "not_ready",
@@ -222,6 +286,7 @@ def health_ready(
         "visual_backend": settings.signet_visual_backend,
         "audio_backend": settings.signet_audio_backend,
         "local_checkpoint_present": ckpt_ok,
+        "model_integrity": model_integrity,
     }
     return JSONResponse(status_code=200 if ready else 503, content=body)
 
@@ -818,6 +883,28 @@ def attach_user_wallet_tx(
             detail="Transaction was reverted or unconfirmed on-chain.",
         )
 
+    tx_to = str(receipt.get("to") or "").lower()
+    expected_contract = str(chain.contract_address or "").lower()
+    if not expected_contract or tx_to != expected_contract:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Transaction recipient does not match configured SignetRegistry contract address.",
+        )
+
+    # Confirm the MediaSealed log matches this record's mediaHash if logs are present
+    expected_topic = record.media_hash.lower()
+    log_matched = False
+    for entry in receipt.get("logs", []) or []:
+        topics = [t.hex().lower() if hasattr(t, "hex") else str(t).lower() for t in (entry.get("topics") or [])]
+        if any(t.endswith(expected_topic.removeprefix("0x")) for t in topics):
+            log_matched = True
+            break
+    if not log_matched:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Transaction logs do not contain a MediaSealed event for this record's mediaHash.",
+        )
+
     verify = chain.verify_on_chain(record.media_hash)
     if not verify.anchored:
         raise HTTPException(
@@ -841,3 +928,31 @@ def attach_user_wallet_tx(
         submitter=verify.submitter or body.submitter,
         verified_on_chain=True,
     )
+
+
+@app.post("/api/v1/batch/merkle")
+def compute_merkle_batch(
+    payload: dict,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Compute a sorted-pair keccak256 Merkle root and proofs compatible with SignetMerkleBatch.sol."""
+    ids = payload.get("analysis_ids") or []
+    if not isinstance(ids, list) or len(ids) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Provide a non-empty 'analysis_ids' list.",
+        )
+    records = db.query(AnalysisRecord).filter(AnalysisRecord.id.in_(ids)).all()
+    if not records:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No matching analysis records found.",
+        )
+    ordered_hashes = [r.media_hash for r in records]
+    root, proofs = build_merkle_tree(ordered_hashes)
+    return {
+        "merkle_root": root,
+        "leaf_count": len(ordered_hashes),
+        "leaf_hashes": ordered_hashes,
+        "proofs": proofs,
+    }

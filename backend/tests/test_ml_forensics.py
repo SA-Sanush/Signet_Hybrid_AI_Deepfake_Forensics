@@ -114,7 +114,7 @@ def test_corrupt_media_returns_422_without_500(client: TestClient):
 
     res_corrupt_aud = client.post(
         "/api/v1/analyze",
-        files={"file": ("broken.mp3", b"not-a-valid-mp3-stream-1234", "audio/mpeg")},
+        files={"file": ("broken.mp3", b"ID3\x03\x00\x00\x00corrupt-mp3-stream-1234", "audio/mpeg")},
     )
     assert res_corrupt_aud.status_code == 422
 
