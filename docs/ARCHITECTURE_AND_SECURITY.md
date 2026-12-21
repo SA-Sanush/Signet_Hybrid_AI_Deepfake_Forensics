@@ -45,8 +45,8 @@ sequenceDiagram
 | `Celeb-DF` / `FaceForensics++` | Facial deepfake evaluation (`ml/eval_vit_frames.py`) | Research/academic access terms apply; verify institution agreement. |
 | `Rajarshi-Roy-research/Defactify_Image_Dataset` | Modern text-to-image ViT fine-tuning (`signet_vit_modern`) | MS COCO real class creates domain shift on smartphone selfies; contact authors for redistribution licensing. |
 | `ASVspoof 2019 LA` | Audio anti-spoofing training (`ml/train_wav2vec2_asvspoof.py`) | Research use under ASVspoof terms. |
-| `Bombek1/ai-image-detector-siglip-dinov2` / `OpenFake` | Opt-in visual plug-in (`siglip_dinov2`) | Photographic focus; weaker `<128×128 px`; ~9% FPR on cluttered COCO-style photos. |
-| `eliya/forensics_0.3B_xlsr_wild_deepfake_classifier` | Opt-in audio plug-in (`xlsr_wild`) | `CC-BY-NC-4.0` (non-commercial). Label `1 = real`, `0 = fake` (`fake_prob = 1 - sigmoid(logit)`). |
+| `Bombek1/ai-image-detector-siglip-dinov2` / `OpenFake` | Opt-in visual plug-in (`siglip_dinov2`) & OOD eval (`core/test`, 15 unseen generators) | `OpenFake` is `cc-by-nc-4.0`. `dima806` exhibited severe OOD inversion (`0.1422` ROC-AUC) on modern non-face OpenFake generators; default ensemble promoted to `CommunityForensics-DeepfakeDet-ViT` (`mit`, FP32) + `signet_vit_modern` (logit-space fusion, `0.9311` ROC-AUC). |
+| `eliya/forensics_0.3B_xlsr_wild_deepfake_classifier` | Opt-in audio plug-in (`xlsr_wild` / `ensemble`) | `CC-BY-NC-4.0` (non-commercial). Default remains commercial-safe `Gustking` (`apache-2.0`); opt-in `0.35*gustking + 0.65*xlsr_wild` blend reaches `0.9568` ROC-AUC / `0.9277` OOF F1 on paired 240-clip holdout. |
 
 ## 4. Docker & Hygiene Notes
 - `backend/.dockerignore` excludes `vault_storage/`, `*.db`, `.venv/`, `__pycache__/`, `.env*`, and model weights (`*.safetensors`, `*.pt`, `*.pth`, `*.onnx`) from Docker build contexts.

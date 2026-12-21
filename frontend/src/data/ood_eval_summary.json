@@ -1,0 +1,179 @@
+{
+  "audio": {
+    "dataset": "garystafford/deepfake-audio-detection",
+    "license": "cc-by-4.0",
+    "samples": 240,
+    "caveat": "Stratified 240-clip holdout (n=20 per fake TTS engine, n=120 real YouTube). 5-fold StratifiedKFold OOF thresholds; xlsr_wild is CC-BY-NC-4.0.",
+    "rows": [
+      {
+        "id": "gustking_solo",
+        "label": "Gustking (apache-2.0)",
+        "roc_auc": 0.8823,
+        "eer": 0.175,
+        "oof_f1": 0.8348,
+        "real_fpr": 0.1167,
+        "mean_threshold": 0.433,
+        "elevenlabs_recall": 0.5,
+        "per_engine": {
+          "amazon_polly": 0.85,
+          "elevenlabs": 0.5,
+          "huggingface_kokoro": 0.65,
+          "hume_ai": 0.8,
+          "luvvoice": 1.0,
+          "speechify": 1.0,
+          "youtube_real": 0.8833
+        }
+      },
+      {
+        "id": "xlsr_wild_solo",
+        "label": "xlsr_wild (cc-by-nc-4.0)",
+        "roc_auc": 0.9264,
+        "eer": 0.1125,
+        "oof_f1": 0.8996,
+        "real_fpr": 0.05,
+        "mean_threshold": 0.374,
+        "elevenlabs_recall": 0.35,
+        "per_engine": {
+          "amazon_polly": 1.0,
+          "elevenlabs": 0.35,
+          "huggingface_kokoro": 0.9,
+          "hume_ai": 1.0,
+          "luvvoice": 0.9,
+          "speechify": 1.0,
+          "youtube_real": 0.95
+        }
+      },
+      {
+        "id": "mean_50_50",
+        "label": "50/50 Mean",
+        "roc_auc": 0.9558,
+        "eer": 0.075,
+        "oof_f1": 0.9021,
+        "real_fpr": 0.075,
+        "mean_threshold": 0.379,
+        "elevenlabs_recall": 0.4,
+        "per_engine": {
+          "amazon_polly": 1.0,
+          "elevenlabs": 0.4,
+          "huggingface_kokoro": 1.0,
+          "hume_ai": 1.0,
+          "luvvoice": 0.9,
+          "speechify": 1.0,
+          "youtube_real": 0.925
+        }
+      },
+      {
+        "id": "weighted_35_gustking_65_xlsr",
+        "label": "0.35 / 0.65 Blend",
+        "roc_auc": 0.9568,
+        "eer": 0.0875,
+        "oof_f1": 0.9277,
+        "real_fpr": 0.05,
+        "mean_threshold": 0.332,
+        "elevenlabs_recall": 0.55,
+        "per_engine": {
+          "amazon_polly": 1.0,
+          "elevenlabs": 0.55,
+          "huggingface_kokoro": 0.95,
+          "hume_ai": 1.0,
+          "luvvoice": 0.95,
+          "speechify": 1.0,
+          "youtube_real": 0.95
+        }
+      }
+    ],
+    "per_engine_chart": [
+      {
+        "engine": "Hume AI",
+        "Gustking": 80.0,
+        "xlsr_wild": 100.0,
+        "Blend 35/65": 100.0
+      },
+      {
+        "engine": "Polly",
+        "Gustking": 85.0,
+        "xlsr_wild": 100.0,
+        "Blend 35/65": 100.0
+      },
+      {
+        "engine": "Speechify",
+        "Gustking": 100.0,
+        "xlsr_wild": 100.0,
+        "Blend 35/65": 100.0
+      },
+      {
+        "engine": "Kokoro",
+        "Gustking": 65.0,
+        "xlsr_wild": 90.0,
+        "Blend 35/65": 95.0
+      },
+      {
+        "engine": "Luvvoice",
+        "Gustking": 100.0,
+        "xlsr_wild": 90.0,
+        "Blend 35/65": 95.0
+      },
+      {
+        "engine": "ElevenLabs",
+        "Gustking": 50.0,
+        "xlsr_wild": 35.0,
+        "Blend 35/65": 55.0
+      },
+      {
+        "engine": "Real (YT)",
+        "Gustking": 88.3,
+        "xlsr_wild": 95.0,
+        "Blend 35/65": 95.0
+      }
+    ]
+  },
+  "visual": {
+    "dataset": "ComplexDataLab/OpenFake (core/test)",
+    "license": "cc-by-nc-4.0",
+    "revision": "d55c35d7425ae688a161c5026000352e0e91d331",
+    "samples": 120,
+    "generators": 15,
+    "caveat": "Balanced 60 real (ImageNet n=46, DOCCI n=14) + 60 fake across 15 unseen generators (small n=1\u20132 slices exist for rare generators). CF + modern logit-50/50 reaches 0.9311 ROC-AUC (0.8480 OOF F1 with T=4.0 CF temp scaling).",
+    "rows": [
+      {
+        "label": "dima806 (legacy)",
+        "roc_auc": 0.1422,
+        "ece": 0.4991,
+        "f1_050": 0.0267,
+        "oof_f1": null,
+        "imagenet_fpr": 0.3043,
+        "docci_fpr": 0.0
+      },
+      {
+        "label": "signet_vit_modern",
+        "roc_auc": 0.8861,
+        "ece": 0.0947,
+        "f1_050": 0.8214,
+        "oof_f1": null,
+        "imagenet_fpr": 0.0217,
+        "docci_fpr": 0.3571
+      },
+      {
+        "label": "CommunityForensics",
+        "roc_auc": 0.8857,
+        "ece": 0.3614,
+        "f1_050": 0.4,
+        "oof_f1": null,
+        "imagenet_fpr": 0.0,
+        "docci_fpr": 0.0
+      },
+      {
+        "label": "CF + modern (logit)",
+        "roc_auc": 0.9311,
+        "ece": 0.1475,
+        "f1_050": 0.6047,
+        "oof_f1": 0.8364,
+        "imagenet_fpr": 0.0217,
+        "docci_fpr": 0.2143
+      }
+    ],
+    "logit_temp_oof_f1": 0.848,
+    "logit_temp_ece": 0.1475,
+    "logit_temp_roc_auc": 0.9308
+  }
+}

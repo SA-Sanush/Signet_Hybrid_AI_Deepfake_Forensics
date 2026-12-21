@@ -32,6 +32,7 @@ def run_ml_forensics(
             model_name=cfg.effective_audio_model_id,
             audio_backend=cfg.signet_audio_backend,
             xlsr_threshold=cfg.signet_xlsr_threshold,
+            xlsr_weight=cfg.signet_audio_ensemble_xlsr_weight,
         )
     elif media_type == "image":
         visual_res = analyze_visual(
@@ -46,6 +47,8 @@ def run_ml_forensics(
             disagreement_threshold=cfg.signet_disagreement_threshold,
             visual_backend=cfg.signet_visual_backend,
             plugin_model_dir=plugin_dir,
+            visual_fusion=cfg.signet_visual_fusion,
+            cf_temp=cfg.signet_cf_temp,
         )
     elif media_type == "video":
         visual_res = analyze_visual(
@@ -60,6 +63,8 @@ def run_ml_forensics(
             disagreement_threshold=cfg.signet_disagreement_threshold,
             visual_backend=cfg.signet_visual_backend,
             plugin_model_dir=plugin_dir,
+            visual_fusion=cfg.signet_visual_fusion,
+            cf_temp=cfg.signet_cf_temp,
         )
         try:
             audio_res = analyze_audio(
@@ -68,6 +73,7 @@ def run_ml_forensics(
                 model_name=cfg.effective_audio_model_id,
                 audio_backend=cfg.signet_audio_backend,
                 xlsr_threshold=cfg.signet_xlsr_threshold,
+                xlsr_weight=cfg.signet_audio_ensemble_xlsr_weight,
             )
         except Exception:
             # Silent video streams without an audio track are valid

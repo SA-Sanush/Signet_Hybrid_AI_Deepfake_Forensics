@@ -17,6 +17,10 @@ if [ "$ML_MODE" = "real" ]; then
   CPU="2"
 fi
 
+# Optional live-demo calibration: append SIGNET_CF_TEMP=4.0 (default 1.0 conservative: OpenFake 120 @ 0.50 =>
+# TP=26/60, FP=0/60, F1=0.6047, disagreement=41.7%; T=4.0 => TP=38/60, FP=3/60, F1=0.7525, disagreement=36.7%).
+# compute_verdict() uses a hard 0.50 binary cutoff and T=4.0 was tuned on a modest n=60/60 holdout.
+
 gcloud run deploy "$SERVICE_NAME" \
   --project "$PROJECT_ID" \
   --region "$REGION" \

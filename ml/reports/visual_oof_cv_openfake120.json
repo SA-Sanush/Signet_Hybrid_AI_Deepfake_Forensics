@@ -1,0 +1,1103 @@
+{
+  "cv": "5-fold StratifiedKFold (shuffle=True, random_state=42)",
+  "samples": 120,
+  "note": "Per-image CF + signet_vit_modern scores cached locally (not previously stored in v2 JSON).",
+  "strategies": [
+    {
+      "strategy": "prob_50_50",
+      "roc_auc": 0.9161,
+      "ece_10bin": 0.1966,
+      "oof_f1": 0.8293,
+      "oof_recall": 0.85,
+      "oof_specificity": 0.8,
+      "imagenet_fpr": 0.1304,
+      "docci_fpr": 0.4286,
+      "mean_threshold": 0.162,
+      "fold_thresholds": [
+        0.105,
+        0.18,
+        0.21,
+        0.105,
+        0.21
+      ],
+      "fold_temps_cf": null,
+      "oof_cm": {
+        "tn": 48,
+        "fp": 12,
+        "fn": 9,
+        "tp": 51
+      },
+      "per_generator_oof": {
+        "flux.2-klein-9b": {
+          "k": 6,
+          "n": 10,
+          "recall": 0.6
+        },
+        "z-image-turbo": {
+          "k": 9,
+          "n": 10,
+          "recall": 0.9
+        },
+        "gpt-image-1.5": {
+          "k": 8,
+          "n": 9,
+          "recall": 0.8889
+        },
+        "midjourney-7": {
+          "k": 5,
+          "n": 6,
+          "recall": 0.8333
+        },
+        "illustrious": {
+          "k": 9,
+          "n": 10,
+          "recall": 0.9
+        },
+        "wan-video-2.5": {
+          "k": 4,
+          "n": 4,
+          "recall": 1.0
+        },
+        "veo-3": {
+          "k": 2,
+          "n": 2,
+          "recall": 1.0
+        }
+      }
+    },
+    {
+      "strategy": "logit_50_50",
+      "roc_auc": 0.9311,
+      "ece_10bin": 0.2742,
+      "oof_f1": 0.8364,
+      "oof_recall": 0.7667,
+      "oof_specificity": 0.9333,
+      "imagenet_fpr": 0.0217,
+      "docci_fpr": 0.2143,
+      "mean_threshold": 0.05,
+      "fold_thresholds": [
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        0.05
+      ],
+      "fold_temps_cf": null,
+      "oof_cm": {
+        "tn": 56,
+        "fp": 4,
+        "fn": 14,
+        "tp": 46
+      },
+      "per_generator_oof": {
+        "flux.2-klein-9b": {
+          "k": 2,
+          "n": 10,
+          "recall": 0.2
+        },
+        "z-image-turbo": {
+          "k": 8,
+          "n": 10,
+          "recall": 0.8
+        },
+        "gpt-image-1.5": {
+          "k": 9,
+          "n": 9,
+          "recall": 1.0
+        },
+        "midjourney-7": {
+          "k": 4,
+          "n": 6,
+          "recall": 0.6667
+        },
+        "illustrious": {
+          "k": 9,
+          "n": 10,
+          "recall": 0.9
+        },
+        "wan-video-2.5": {
+          "k": 4,
+          "n": 4,
+          "recall": 1.0
+        },
+        "veo-3": {
+          "k": 2,
+          "n": 2,
+          "recall": 1.0
+        }
+      }
+    },
+    {
+      "strategy": "prob_35cf_65mod",
+      "roc_auc": 0.9089,
+      "ece_10bin": 0.1471,
+      "oof_f1": 0.8293,
+      "oof_recall": 0.85,
+      "oof_specificity": 0.8,
+      "imagenet_fpr": 0.1087,
+      "docci_fpr": 0.5,
+      "mean_threshold": 0.194,
+      "fold_thresholds": [
+        0.14,
+        0.275,
+        0.275,
+        0.14,
+        0.14
+      ],
+      "fold_temps_cf": null,
+      "oof_cm": {
+        "tn": 48,
+        "fp": 12,
+        "fn": 9,
+        "tp": 51
+      },
+      "per_generator_oof": {
+        "flux.2-klein-9b": {
+          "k": 6,
+          "n": 10,
+          "recall": 0.6
+        },
+        "z-image-turbo": {
+          "k": 9,
+          "n": 10,
+          "recall": 0.9
+        },
+        "gpt-image-1.5": {
+          "k": 8,
+          "n": 9,
+          "recall": 0.8889
+        },
+        "midjourney-7": {
+          "k": 5,
+          "n": 6,
+          "recall": 0.8333
+        },
+        "illustrious": {
+          "k": 9,
+          "n": 10,
+          "recall": 0.9
+        },
+        "wan-video-2.5": {
+          "k": 4,
+          "n": 4,
+          "recall": 1.0
+        },
+        "veo-3": {
+          "k": 2,
+          "n": 2,
+          "recall": 1.0
+        }
+      }
+    },
+    {
+      "strategy": "logit_50_50_temp_cf",
+      "roc_auc": 0.9308,
+      "ece_10bin": 0.1475,
+      "oof_f1": 0.848,
+      "oof_recall": 0.8833,
+      "oof_specificity": 0.8,
+      "imagenet_fpr": 0.1087,
+      "docci_fpr": 0.5,
+      "mean_threshold": 0.178,
+      "fold_thresholds": [
+        0.175,
+        0.17,
+        0.175,
+        0.175,
+        0.195
+      ],
+      "fold_temps_cf": [
+        4.0,
+        4.0,
+        4.0,
+        4.0,
+        4.0
+      ],
+      "oof_cm": {
+        "tn": 48,
+        "fp": 12,
+        "fn": 7,
+        "tp": 53
+      },
+      "per_generator_oof": {
+        "flux.2-klein-9b": {
+          "k": 6,
+          "n": 10,
+          "recall": 0.6
+        },
+        "z-image-turbo": {
+          "k": 10,
+          "n": 10,
+          "recall": 1.0
+        },
+        "gpt-image-1.5": {
+          "k": 9,
+          "n": 9,
+          "recall": 1.0
+        },
+        "midjourney-7": {
+          "k": 5,
+          "n": 6,
+          "recall": 0.8333
+        },
+        "illustrious": {
+          "k": 9,
+          "n": 10,
+          "recall": 0.9
+        },
+        "wan-video-2.5": {
+          "k": 4,
+          "n": 4,
+          "recall": 1.0
+        },
+        "veo-3": {
+          "k": 2,
+          "n": 2,
+          "recall": 1.0
+        }
+      }
+    }
+  ],
+  "per_image_scores": [
+    {
+      "path": "fake/z-image-turbo_0000.jpg",
+      "label": 1,
+      "model": "z-image-turbo",
+      "p_cf": 0.1291,
+      "p_mod": 0.9782
+    },
+    {
+      "path": "real/imagenet_0000.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.2088
+    },
+    {
+      "path": "real/imagenet_0001.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0896
+    },
+    {
+      "path": "real/docci_0002.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0,
+      "p_mod": 0.0296
+    },
+    {
+      "path": "real/docci_0003.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0005,
+      "p_mod": 0.9515
+    },
+    {
+      "path": "fake/wan-video-2_5_0001.jpg",
+      "label": 1,
+      "model": "wan-video-2.5",
+      "p_cf": 0.1953,
+      "p_mod": 0.1694
+    },
+    {
+      "path": "real/imagenet_0004.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0004,
+      "p_mod": 0.4156
+    },
+    {
+      "path": "fake/sora-2_0002.jpg",
+      "label": 1,
+      "model": "sora-2",
+      "p_cf": 0.9997,
+      "p_mod": 0.9765
+    },
+    {
+      "path": "fake/z-image-turbo_0003.jpg",
+      "label": 1,
+      "model": "z-image-turbo",
+      "p_cf": 0.0025,
+      "p_mod": 0.9378
+    },
+    {
+      "path": "fake/illustrious_0004.jpg",
+      "label": 1,
+      "model": "illustrious",
+      "p_cf": 1.0,
+      "p_mod": 0.9822
+    },
+    {
+      "path": "real/imagenet_0005.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0008,
+      "p_mod": 0.1178
+    },
+    {
+      "path": "real/imagenet_0006.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0372
+    },
+    {
+      "path": "real/docci_0007.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0,
+      "p_mod": 0.0349
+    },
+    {
+      "path": "fake/flux_2-klein-9b_0005.jpg",
+      "label": 1,
+      "model": "flux.2-klein-9b",
+      "p_cf": 0.0,
+      "p_mod": 0.5066
+    },
+    {
+      "path": "fake/ideogram-2_0_0006.jpg",
+      "label": 1,
+      "model": "ideogram-2.0",
+      "p_cf": 0.0416,
+      "p_mod": 0.9728
+    },
+    {
+      "path": "real/imagenet_0008.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0001,
+      "p_mod": 0.1288
+    },
+    {
+      "path": "real/imagenet_0009.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0001,
+      "p_mod": 0.1792
+    },
+    {
+      "path": "fake/z-image-turbo_0007.jpg",
+      "label": 1,
+      "model": "z-image-turbo",
+      "p_cf": 0.0989,
+      "p_mod": 0.5667
+    },
+    {
+      "path": "real/imagenet_0010.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.108
+    },
+    {
+      "path": "fake/flux_2-klein-9b_0008.jpg",
+      "label": 1,
+      "model": "flux.2-klein-9b",
+      "p_cf": 0.014,
+      "p_mod": 0.4302
+    },
+    {
+      "path": "fake/seedream-v5_0_0009.jpg",
+      "label": 1,
+      "model": "seedream-v5.0",
+      "p_cf": 0.0001,
+      "p_mod": 0.1094
+    },
+    {
+      "path": "real/docci_0011.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0,
+      "p_mod": 0.6772
+    },
+    {
+      "path": "fake/z-image-turbo_0010.jpg",
+      "label": 1,
+      "model": "z-image-turbo",
+      "p_cf": 0.0,
+      "p_mod": 0.9491
+    },
+    {
+      "path": "real/docci_0012.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0001,
+      "p_mod": 0.9344
+    },
+    {
+      "path": "fake/z-image-turbo_0011.jpg",
+      "label": 1,
+      "model": "z-image-turbo",
+      "p_cf": 0.0011,
+      "p_mod": 0.9565
+    },
+    {
+      "path": "fake/z-image-turbo_0012.jpg",
+      "label": 1,
+      "model": "z-image-turbo",
+      "p_cf": 0.001,
+      "p_mod": 0.3287
+    },
+    {
+      "path": "real/docci_0013.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.3215,
+      "p_mod": 0.3058
+    },
+    {
+      "path": "fake/z-image-turbo_0013.jpg",
+      "label": 1,
+      "model": "z-image-turbo",
+      "p_cf": 0.0126,
+      "p_mod": 0.6164
+    },
+    {
+      "path": "real/imagenet_0014.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.9549
+    },
+    {
+      "path": "fake/z-image-turbo_0014.jpg",
+      "label": 1,
+      "model": "z-image-turbo",
+      "p_cf": 0.026,
+      "p_mod": 0.931
+    },
+    {
+      "path": "fake/flux_2-klein-9b_0015.jpg",
+      "label": 1,
+      "model": "flux.2-klein-9b",
+      "p_cf": 0.0,
+      "p_mod": 0.2809
+    },
+    {
+      "path": "real/imagenet_0015.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.1437
+    },
+    {
+      "path": "fake/z-image-turbo_0016.jpg",
+      "label": 1,
+      "model": "z-image-turbo",
+      "p_cf": 0.6475,
+      "p_mod": 0.981
+    },
+    {
+      "path": "real/imagenet_0016.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0624
+    },
+    {
+      "path": "fake/gpt-image-1_5_0017.jpg",
+      "label": 1,
+      "model": "gpt-image-1.5",
+      "p_cf": 0.0041,
+      "p_mod": 0.9536
+    },
+    {
+      "path": "real/docci_0017.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0,
+      "p_mod": 0.4146
+    },
+    {
+      "path": "fake/illustrious_0018.jpg",
+      "label": 1,
+      "model": "illustrious",
+      "p_cf": 0.9984,
+      "p_mod": 0.9512
+    },
+    {
+      "path": "fake/z-image-turbo_0019.jpg",
+      "label": 1,
+      "model": "z-image-turbo",
+      "p_cf": 0.0022,
+      "p_mod": 0.9699
+    },
+    {
+      "path": "real/imagenet_0018.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0744
+    },
+    {
+      "path": "real/imagenet_0019.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0001,
+      "p_mod": 0.144
+    },
+    {
+      "path": "fake/midjourney-7_0020.jpg",
+      "label": 1,
+      "model": "midjourney-7",
+      "p_cf": 0.0001,
+      "p_mod": 0.9629
+    },
+    {
+      "path": "real/imagenet_0020.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0325,
+      "p_mod": 0.0585
+    },
+    {
+      "path": "real/imagenet_0021.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0438
+    },
+    {
+      "path": "fake/flux_2-klein-9b_0021.jpg",
+      "label": 1,
+      "model": "flux.2-klein-9b",
+      "p_cf": 0.0007,
+      "p_mod": 0.0638
+    },
+    {
+      "path": "real/imagenet_0022.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.1856
+    },
+    {
+      "path": "real/imagenet_0023.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0002,
+      "p_mod": 0.035
+    },
+    {
+      "path": "real/imagenet_0024.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.1198
+    },
+    {
+      "path": "real/docci_0025.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0,
+      "p_mod": 0.0305
+    },
+    {
+      "path": "real/docci_0026.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0178,
+      "p_mod": 0.1051
+    },
+    {
+      "path": "fake/gpt-image-1_5_0022.jpg",
+      "label": 1,
+      "model": "gpt-image-1.5",
+      "p_cf": 0.0038,
+      "p_mod": 0.9677
+    },
+    {
+      "path": "fake/midjourney-7_0023.jpg",
+      "label": 1,
+      "model": "midjourney-7",
+      "p_cf": 0.0037,
+      "p_mod": 0.9818
+    },
+    {
+      "path": "real/imagenet_0027.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.125
+    },
+    {
+      "path": "real/imagenet_0028.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.1205
+    },
+    {
+      "path": "fake/wan-video-2_5_0024.jpg",
+      "label": 1,
+      "model": "wan-video-2.5",
+      "p_cf": 0.9517,
+      "p_mod": 0.8682
+    },
+    {
+      "path": "real/docci_0029.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0,
+      "p_mod": 0.8001
+    },
+    {
+      "path": "fake/illustrious_0025.jpg",
+      "label": 1,
+      "model": "illustrious",
+      "p_cf": 0.9998,
+      "p_mod": 0.3186
+    },
+    {
+      "path": "real/imagenet_0030.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.3767
+    },
+    {
+      "path": "fake/ernie-image-turbo_0026.jpg",
+      "label": 1,
+      "model": "ernie-image-turbo",
+      "p_cf": 0.9732,
+      "p_mod": 0.9745
+    },
+    {
+      "path": "fake/illustrious_0027.jpg",
+      "label": 1,
+      "model": "illustrious",
+      "p_cf": 0.1481,
+      "p_mod": 0.9479
+    },
+    {
+      "path": "fake/wan-video-2_5_0028.jpg",
+      "label": 1,
+      "model": "wan-video-2.5",
+      "p_cf": 0.9999,
+      "p_mod": 0.7944
+    },
+    {
+      "path": "fake/flux_2-klein-9b_0029.jpg",
+      "label": 1,
+      "model": "flux.2-klein-9b",
+      "p_cf": 0.0018,
+      "p_mod": 0.2346
+    },
+    {
+      "path": "real/imagenet_0031.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0003,
+      "p_mod": 0.0709
+    },
+    {
+      "path": "real/imagenet_0032.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.339
+    },
+    {
+      "path": "real/imagenet_0033.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.096
+    },
+    {
+      "path": "fake/midjourney-7_0030.jpg",
+      "label": 1,
+      "model": "midjourney-7",
+      "p_cf": 0.1355,
+      "p_mod": 0.9814
+    },
+    {
+      "path": "fake/gpt-image-1_5_0031.jpg",
+      "label": 1,
+      "model": "gpt-image-1.5",
+      "p_cf": 0.1143,
+      "p_mod": 0.5155
+    },
+    {
+      "path": "fake/midjourney-7_0032.jpg",
+      "label": 1,
+      "model": "midjourney-7",
+      "p_cf": 0.9541,
+      "p_mod": 0.9413
+    },
+    {
+      "path": "fake/illustrious_0033.jpg",
+      "label": 1,
+      "model": "illustrious",
+      "p_cf": 0.9997,
+      "p_mod": 0.9787
+    },
+    {
+      "path": "real/imagenet_0034.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.1319
+    },
+    {
+      "path": "real/imagenet_0035.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.1139,
+      "p_mod": 0.0894
+    },
+    {
+      "path": "real/imagenet_0036.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.1624
+    },
+    {
+      "path": "fake/flux_2-klein-9b_0034.jpg",
+      "label": 1,
+      "model": "flux.2-klein-9b",
+      "p_cf": 0.0001,
+      "p_mod": 0.8511
+    },
+    {
+      "path": "real/imagenet_0037.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.2476
+    },
+    {
+      "path": "real/imagenet_0038.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.033
+    },
+    {
+      "path": "fake/ernie-image-turbo_0035.jpg",
+      "label": 1,
+      "model": "ernie-image-turbo",
+      "p_cf": 0.7239,
+      "p_mod": 0.9639
+    },
+    {
+      "path": "real/imagenet_0039.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0481
+    },
+    {
+      "path": "real/imagenet_0040.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.3477
+    },
+    {
+      "path": "fake/flux_2-klein-9b_0036.jpg",
+      "label": 1,
+      "model": "flux.2-klein-9b",
+      "p_cf": 0.0,
+      "p_mod": 0.524
+    },
+    {
+      "path": "real/imagenet_0041.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0657
+    },
+    {
+      "path": "real/imagenet_0042.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0005,
+      "p_mod": 0.0965
+    },
+    {
+      "path": "fake/illustrious_0037.jpg",
+      "label": 1,
+      "model": "illustrious",
+      "p_cf": 0.2267,
+      "p_mod": 0.9507
+    },
+    {
+      "path": "real/imagenet_0043.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0001,
+      "p_mod": 0.163
+    },
+    {
+      "path": "real/imagenet_0044.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0001,
+      "p_mod": 0.3571
+    },
+    {
+      "path": "real/imagenet_0045.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0011,
+      "p_mod": 0.049
+    },
+    {
+      "path": "real/imagenet_0046.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0014,
+      "p_mod": 0.2789
+    },
+    {
+      "path": "fake/flux_2-klein-9b_0038.jpg",
+      "label": 1,
+      "model": "flux.2-klein-9b",
+      "p_cf": 0.0014,
+      "p_mod": 0.543
+    },
+    {
+      "path": "fake/flux_2-klein-9b_0039.jpg",
+      "label": 1,
+      "model": "flux.2-klein-9b",
+      "p_cf": 0.0068,
+      "p_mod": 0.6208
+    },
+    {
+      "path": "fake/flux_2-klein-9b_0040.jpg",
+      "label": 1,
+      "model": "flux.2-klein-9b",
+      "p_cf": 0.0003,
+      "p_mod": 0.0859
+    },
+    {
+      "path": "real/docci_0047.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0003,
+      "p_mod": 0.0366
+    },
+    {
+      "path": "fake/nano-banana-pro_0041.jpg",
+      "label": 1,
+      "model": "nano-banana-pro",
+      "p_cf": 0.5519,
+      "p_mod": 0.9837
+    },
+    {
+      "path": "real/imagenet_0048.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0337
+    },
+    {
+      "path": "real/imagenet_0049.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0001,
+      "p_mod": 0.1393
+    },
+    {
+      "path": "fake/midjourney-7_0042.jpg",
+      "label": 1,
+      "model": "midjourney-7",
+      "p_cf": 0.0,
+      "p_mod": 0.2165
+    },
+    {
+      "path": "real/imagenet_0050.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0801
+    },
+    {
+      "path": "real/docci_0051.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0014,
+      "p_mod": 0.0397
+    },
+    {
+      "path": "fake/wan-video-2_5_0043.jpg",
+      "label": 1,
+      "model": "wan-video-2.5",
+      "p_cf": 0.3306,
+      "p_mod": 0.9606
+    },
+    {
+      "path": "fake/recraft-v3_0044.jpg",
+      "label": 1,
+      "model": "recraft-v3",
+      "p_cf": 0.379,
+      "p_mod": 0.9768
+    },
+    {
+      "path": "real/docci_0052.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0003,
+      "p_mod": 0.0278
+    },
+    {
+      "path": "real/imagenet_0053.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0899
+    },
+    {
+      "path": "real/docci_0054.jpg",
+      "label": 0,
+      "model": "docci",
+      "p_cf": 0.0067,
+      "p_mod": 0.8847
+    },
+    {
+      "path": "real/imagenet_0055.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0566
+    },
+    {
+      "path": "fake/gpt-image-1_5_0045.jpg",
+      "label": 1,
+      "model": "gpt-image-1.5",
+      "p_cf": 0.0781,
+      "p_mod": 0.9712
+    },
+    {
+      "path": "real/imagenet_0056.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0528
+    },
+    {
+      "path": "fake/illustrious_0046.jpg",
+      "label": 1,
+      "model": "illustrious",
+      "p_cf": 0.0648,
+      "p_mod": 0.0342
+    },
+    {
+      "path": "fake/veo-3_0047.jpg",
+      "label": 1,
+      "model": "veo-3",
+      "p_cf": 0.3822,
+      "p_mod": 0.9762
+    },
+    {
+      "path": "fake/illustrious_0048.jpg",
+      "label": 1,
+      "model": "illustrious",
+      "p_cf": 0.9673,
+      "p_mod": 0.2743
+    },
+    {
+      "path": "real/imagenet_0057.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.3175
+    },
+    {
+      "path": "fake/gpt-image-1_5_0049.jpg",
+      "label": 1,
+      "model": "gpt-image-1.5",
+      "p_cf": 0.8832,
+      "p_mod": 0.7618
+    },
+    {
+      "path": "real/imagenet_0058.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0,
+      "p_mod": 0.0727
+    },
+    {
+      "path": "real/imagenet_0059.jpg",
+      "label": 0,
+      "model": "imagenet",
+      "p_cf": 0.0001,
+      "p_mod": 0.1077
+    },
+    {
+      "path": "fake/gpt-image-1_5_0050.jpg",
+      "label": 1,
+      "model": "gpt-image-1.5",
+      "p_cf": 0.5071,
+      "p_mod": 0.0883
+    },
+    {
+      "path": "fake/ernie-image_0051.jpg",
+      "label": 1,
+      "model": "ernie-image",
+      "p_cf": 0.1182,
+      "p_mod": 0.9693
+    },
+    {
+      "path": "fake/gpt-image-1_5_0052.jpg",
+      "label": 1,
+      "model": "gpt-image-1.5",
+      "p_cf": 0.0063,
+      "p_mod": 0.3567
+    },
+    {
+      "path": "fake/veo-3_0053.jpg",
+      "label": 1,
+      "model": "veo-3",
+      "p_cf": 0.0024,
+      "p_mod": 0.9504
+    },
+    {
+      "path": "fake/midjourney-7_0054.jpg",
+      "label": 1,
+      "model": "midjourney-7",
+      "p_cf": 0.0002,
+      "p_mod": 0.9673
+    },
+    {
+      "path": "fake/illustrious_0055.jpg",
+      "label": 1,
+      "model": "illustrious",
+      "p_cf": 0.1285,
+      "p_mod": 0.9788
+    },
+    {
+      "path": "fake/gpt-image-1_5_0056.jpg",
+      "label": 1,
+      "model": "gpt-image-1.5",
+      "p_cf": 0.0144,
+      "p_mod": 0.9726
+    },
+    {
+      "path": "fake/gpt-image-1_5_0057.jpg",
+      "label": 1,
+      "model": "gpt-image-1.5",
+      "p_cf": 0.182,
+      "p_mod": 0.7385
+    },
+    {
+      "path": "fake/recraft-v2_0058.jpg",
+      "label": 1,
+      "model": "recraft-v2",
+      "p_cf": 0.1151,
+      "p_mod": 0.9649
+    },
+    {
+      "path": "fake/illustrious_0059.jpg",
+      "label": 1,
+      "model": "illustrious",
+      "p_cf": 0.0038,
+      "p_mod": 0.9024
+    }
+  ]
+}

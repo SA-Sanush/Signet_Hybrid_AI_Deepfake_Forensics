@@ -34,7 +34,7 @@ export function Navbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 h-14 apple-glass">
+    <header className="sticky top-0 z-50 h-14 border-b border-stone/80 bg-[#F4EFE6]/95 backdrop-blur-md">
       <div className="mx-auto flex h-full max-w-6xl items-center justify-between px-4 sm:px-6">
         <NavLink to="/" className="flex shrink-0 items-center gap-2.5 group">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-bronze text-surface transition-transform duration-200 group-hover:scale-105">

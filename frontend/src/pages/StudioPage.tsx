@@ -556,6 +556,32 @@ export function StudioPage() {
                       <strong>Model Disagreement:</strong> {analysis.ai_forensics.disagreement_warning}
                     </div>
                   )}
+                  {analysis.ai_forensics.per_model_scores &&
+                    Object.keys(analysis.ai_forensics.per_model_scores).length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {Object.entries(analysis.ai_forensics.per_model_scores).map(([modelName, score]) => {
+                          const pct = (score * 100).toFixed(1);
+                          const shortName = modelName.includes("/")
+                            ? modelName.split("/").pop() ?? modelName
+                            : modelName;
+                          const isHigh = score >= 0.5;
+                          return (
+                            <span
+                              key={modelName}
+                              title={modelName}
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] tabular-nums ${
+                                isHigh
+                                  ? "border-bronze/40 bg-bronze/10 text-bronze"
+                                  : "border-stone/80 bg-canvas text-secondary"
+                              }`}
+                            >
+                              <span className="max-w-[160px] truncate">{shortName}:</span>
+                              <span className="font-semibold">{pct}%</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
                   <h3 className="type-body1 font-semibold text-ink">
                     {getFriendlyVerdictHeadline(analysis.verdict, Boolean(sealResult))}
                   </h3>

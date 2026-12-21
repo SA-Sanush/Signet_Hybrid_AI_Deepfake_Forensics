@@ -25,8 +25,18 @@ class Settings(BaseSettings):
     signet_private_key: str = ""
     signet_contract_address: str = ""
     signet_ml_mode: Literal["light", "real"] = "light"
-    signet_visual_backend: Literal["ensemble", "siglip_dinov2", "siglip_dinov2_onnx", "community_forensics"] = "ensemble"
-    signet_audio_backend: Literal["wav2vec2", "xlsr_wild"] = "wav2vec2"
+    signet_visual_backend: Literal[
+        "ensemble",
+        "legacy_ensemble",
+        "dima806",
+        "siglip_dinov2",
+        "siglip_dinov2_onnx",
+        "community_forensics",
+    ] = "ensemble"
+    signet_visual_fusion: Literal["logit", "prob"] = "logit"
+    signet_cf_temp: float = 1.0
+    signet_audio_backend: Literal["wav2vec2", "gustking", "xlsr_wild", "ensemble"] = "wav2vec2"
+    signet_audio_ensemble_xlsr_weight: float = 0.65
     signet_xlsr_threshold: float = 0.15
     signet_siglip_dinov2_dir: str = ""
     signet_siglip_dinov2_onnx_dir: str = ""

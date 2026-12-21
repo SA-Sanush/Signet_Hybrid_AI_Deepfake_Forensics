@@ -14,6 +14,7 @@ import {
 } from "recharts";
 import { fetchBenchmarks } from "../lib/api";
 import fallbackBenchmarks from "../data/benchmark_results.json";
+import oodSummary from "../data/ood_eval_summary.json";
 import type { BenchmarkResponse } from "../types/api";
 import { ContextualHint } from "../components/ContextualHint";
 
@@ -496,6 +497,168 @@ export function BenchmarksPage() {
               </Bar>
             </BarChart>
           </ResponsiveContainer>
+        </div>
+      </section>
+
+      {/* Out-of-Domain Holdout Evaluation (Real Mode, 5-Fold Stratified OOF CV) */}
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
+          <div>
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-bronze">
+              Real-Mode Holdout · 5-Fold Stratified OOF CV
+            </span>
+            <h2 className="mt-1 font-display text-2xl font-normal tracking-tight text-ink">
+              Out-of-Domain Evaluation
+            </h2>
+          </div>
+          <span className="font-mono text-[11px] text-secondary">
+            Audio {oodSummary.audio.samples} clips ({oodSummary.audio.license}) · Visual {oodSummary.visual.samples} images ({oodSummary.visual.license})
+          </span>
+        </div>
+
+        {/* Audio OOD Table + Per-Engine Grouped Bar Chart */}
+        <div className="grid gap-5 lg:grid-cols-12">
+          <div className="bento-card overflow-x-auto p-6 lg:col-span-6">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-ink">Audio Holdout (240 Paired Clips)</h3>
+                <p className="mt-0.5 text-xs text-secondary">{oodSummary.audio.dataset}</p>
+              </div>
+              <span className="rounded-full bg-recessed px-2.5 py-0.5 font-mono text-[10px] font-semibold text-secondary">
+                {oodSummary.audio.license}
+              </span>
+            </div>
+            <table className="w-full min-w-[440px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-stone text-[10px] font-mono uppercase tracking-wider text-secondary">
+                  <th className="py-2 pr-3">Model / Blend</th>
+                  <th className="py-2 px-2 text-right">ROC-AUC</th>
+                  <th className="py-2 px-2 text-right">EER</th>
+                  <th className="py-2 px-2 text-right">Real FPR</th>
+                  <th className="py-2 pl-2 text-right">OOF F1</th>
+                </tr>
+              </thead>
+              <tbody>
+                {oodSummary.audio.rows.map((r) => {
+                  const isBest = r.id === "weighted_35_gustking_65_xlsr";
+                  return (
+                    <tr
+                      key={r.id}
+                      className={`border-b border-stone/50 last:border-0 ${isBest ? "bg-bronze/5 font-semibold" : ""}`}
+                    >
+                      <td className="py-2.5 pr-3 text-ink">{r.label}</td>
+                      <td className="py-2.5 px-2 text-right font-mono tabular-nums text-ink">
+                        {(r.roc_auc * 100).toFixed(1)}%
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono tabular-nums text-secondary">
+                        {(r.eer * 100).toFixed(1)}%
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-mono tabular-nums text-secondary">
+                        {(r.real_fpr * 100).toFixed(1)}%
+                      </td>
+                      <td className="py-2.5 pl-2 text-right font-mono tabular-nums text-bronze">
+                        {(r.oof_f1 * 100).toFixed(1)}%
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="mt-3 text-[11px] leading-relaxed text-secondary">
+              {oodSummary.audio.caveat}
+            </p>
+          </div>
+
+          <div className="bento-card p-6 lg:col-span-6">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-ink">Per-Engine Accuracy (OOF, %)</h3>
+                <p className="mt-0.5 text-xs text-secondary">n=20 per fake TTS engine · n=120 real YouTube</p>
+              </div>
+              <div className="flex items-center gap-2 font-mono text-[10px]">
+                <span className="inline-flex items-center gap-1 text-slate"><span className="h-2 w-2 rounded-full bg-slate" />Gustking</span>
+                <span className="inline-flex items-center gap-1 text-secondary"><span className="h-2 w-2 rounded-full bg-[#7A746A]" />xlsr_wild</span>
+                <span className="inline-flex items-center gap-1 text-bronze"><span className="h-2 w-2 rounded-full bg-bronze" />35/65</span>
+              </div>
+            </div>
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={oodSummary.audio.per_engine_chart} margin={{ top: 8, right: 8, left: -12, bottom: 0 }} barGap={2}>
+                  <CartesianGrid stroke="#E6E0D5" strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="engine" axisLine={false} tickLine={false} tick={{ fill: "#181715", fontSize: 10 }} />
+                  <YAxis domain={[0, 100]} ticks={[0, 50, 100]} unit="%" axisLine={false} tickLine={false} tick={{ fill: "#5E5950", fontSize: 10 }} />
+                  <Tooltip isAnimationActive={false} content={<EditorialTooltip suffix="%" />} cursor={{ fill: "rgba(24, 23, 21, 0.035)", radius: 8 }} />
+                  <Bar dataKey="Gustking" fill="#284B5A" radius={[4, 4, 0, 0]} maxBarSize={14} />
+                  <Bar dataKey="xlsr_wild" fill="#7A746A" radius={[4, 4, 0, 0]} maxBarSize={14} />
+                  <Bar dataKey="Blend 35/65" fill="#9C5236" radius={[4, 4, 0, 0]} maxBarSize={14} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+
+        {/* Visual OpenFake 120 Ablation Table */}
+        <div className="bento-card overflow-x-auto p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-ink">
+                Visual Holdout — {oodSummary.visual.dataset} ({oodSummary.visual.generators} Unseen Generators)
+              </h3>
+              <p className="mt-0.5 text-xs text-secondary">
+                dima806 exhibited severe OOD inversion; default promoted to CommunityForensics (MIT) + signet_vit_modern (logit-space fusion).
+              </p>
+            </div>
+            <span className="rounded-full bg-recessed px-2.5 py-0.5 font-mono text-[10px] font-semibold text-secondary">
+              {oodSummary.visual.license}
+            </span>
+          </div>
+          <table className="w-full min-w-[600px] border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-stone text-[10px] font-mono uppercase tracking-wider text-secondary">
+                <th className="py-2 pr-3">Detector / Ensemble</th>
+                <th className="py-2 px-2 text-right">ROC-AUC</th>
+                <th className="py-2 px-2 text-right">ECE</th>
+                <th className="py-2 px-2 text-right">ImageNet FPR</th>
+                <th className="py-2 px-2 text-right">DOCCI FPR</th>
+                <th className="py-2 px-2 text-right">F1 @ 0.50</th>
+                <th className="py-2 pl-2 text-right">OOF F1</th>
+              </tr>
+            </thead>
+            <tbody>
+              {oodSummary.visual.rows.map((r) => {
+                const isBest = r.label === "CF + modern (logit)";
+                return (
+                  <tr
+                    key={r.label}
+                    className={`border-b border-stone/50 last:border-0 ${isBest ? "bg-bronze/5 font-semibold" : ""}`}
+                  >
+                    <td className="py-2.5 pr-3 text-ink">{r.label}</td>
+                    <td className="py-2.5 px-2 text-right font-mono tabular-nums text-ink">
+                      {(r.roc_auc * 100).toFixed(1)}%
+                    </td>
+                    <td className="py-2.5 px-2 text-right font-mono tabular-nums text-secondary">
+                      {r.ece.toFixed(3)}
+                    </td>
+                    <td className="py-2.5 px-2 text-right font-mono tabular-nums text-secondary">
+                      {(r.imagenet_fpr * 100).toFixed(1)}%
+                    </td>
+                    <td className="py-2.5 px-2 text-right font-mono tabular-nums text-secondary">
+                      {(r.docci_fpr * 100).toFixed(1)}%
+                    </td>
+                    <td className="py-2.5 px-2 text-right font-mono tabular-nums text-secondary">
+                      {(r.f1_050 * 100).toFixed(1)}%
+                    </td>
+                    <td className="py-2.5 pl-2 text-right font-mono tabular-nums text-bronze">
+                      {r.oof_f1 != null ? `${(r.oof_f1 * 100).toFixed(1)}%` : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="mt-3 text-[11px] leading-relaxed text-secondary">
+            {oodSummary.visual.caveat}
+          </p>
         </div>
       </section>
     </div>

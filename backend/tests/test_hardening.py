@@ -148,6 +148,7 @@ def test_missing_local_checkpoint_fallback_and_ensemble_calibration():
             img,
             model_name="primary-model",
             general_ai_model_name="/nonexistent/path/signet_vit_modern",
+            visual_backend="legacy_ensemble",
         )
     assert score == 0.32
     assert active == ["primary-model"]
@@ -169,6 +170,7 @@ def test_missing_local_checkpoint_fallback_and_ensemble_calibration():
             primary_weight=0.75,
             secondary_weight=0.25,
             modern_temp=1.0,
+            visual_backend="legacy_ensemble",
         )
     assert warn2 is None
     assert active2 == ["primary", "secondary"]
@@ -203,6 +205,7 @@ def test_detector_disagreement_warning_and_plugin_fallbacks():
             model_name="primary",
             general_ai_model_name="secondary",
             disagreement_threshold=0.35,
+            visual_backend="legacy_ensemble",
         )
     assert score == pytest.approx(0.5, abs=0.001)
     assert set(active) == {"primary", "secondary"}

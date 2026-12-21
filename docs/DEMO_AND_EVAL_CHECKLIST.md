@@ -54,5 +54,6 @@ Capture a crisp 1080p screen recording covering the 4-step live viva flow in cas
    ```
 2. **Backend deploy** (choose one):
    - **Cloud Run:** `./scripts/deploy_cloudrun.sh` (set `SIGNET_VAULT_KEY`, `SIGNET_API_KEY`, `SIGNET_REQUIRE_AUTH=true`, `SIGNET_ML_MODE`, `SIGNET_AUDIO_MODEL_ID`, `GEMINI_API_KEY`).
+   - **Live-demo `SIGNET_CF_TEMP` recommendation:** `config.py` defaults to `SIGNET_CF_TEMP=1.0` (conservative: `OpenFake 120` @ `0.50` → `TP=26/60`, `FP=0/60`, `F1=0.6047`, `disagreement_warning=41.7%`). For live demos at `SIGNET_AI_THRESHOLD=0.50`, consider `SIGNET_CF_TEMP=4.0` (`TP=38/60`, `FP=3/60`, `F1=0.7525`, `disagreement_warning=36.7%`). Keep in mind `compute_verdict()` uses a hard binary cutoff at `0.50` and `T=4.0` was tuned on a modest `n=60/60` sample size.
    - **Oracle / VPS:** run `docker compose up -d --build` behind TLS reverse proxy with Redis/edge rate limiting.
 3. **GitHub Pages variables:** set `VITE_API_BASE_URL` (and contract/chain vars) in repository Actions variables, push to `main`, and verify live `/`, `/verify`, `/benchmarks`, and `/history`.

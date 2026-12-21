@@ -348,12 +348,19 @@ def _xlsr_wild_score_chunk(chunk: np.ndarray) -> float:
     return xlsr_logit_to_fake_prob(logit)
 
 
+def fuse_audio_probs(p_gustking: float, p_xlsr: float, xlsr_weight: float = 0.65) -> float:
+    """Weighted blend of Gustking (apache-2.0) and xlsr_wild (cc-by-nc-4.0) fake probabilities."""
+    w = float(np.clip(xlsr_weight, 0.0, 1.0))
+    return round(float(np.clip((1.0 - w) * float(p_gustking) + w * float(p_xlsr), 0.0, 1.0)), 4)
+
+
 def analyze_audio(
     data: bytes,
     ml_mode: Literal["light", "real"] = "light",
     model_name: str = DEFAULT_AUDIO_MODEL_ID,
-    audio_backend: Literal["wav2vec2", "xlsr_wild"] = "wav2vec2",
+    audio_backend: Literal["wav2vec2", "gustking", "xlsr_wild", "ensemble"] = "wav2vec2",
     xlsr_threshold: float = 0.15,
+    xlsr_weight: float = 0.65,
 ) -> dict[str, Any]:
     """Run sliding-window audio deepfake forensics and return scores + spectral features."""
     samples = decode_audio_16k_mono(data)
@@ -381,13 +388,23 @@ def analyze_audio(
     active_model_label = model_name if ml_mode == "real" else "wav2vec2-dsp-light-v1"
     if ml_mode == "real" and audio_backend == "xlsr_wild":
         active_model_label = f"{XLSR_WILD_REPO_ID}@{XLSR_WILD_REVISION[:7]}"
+    elif ml_mode == "real" and audio_backend == "ensemble":
+        w = float(np.clip(xlsr_weight, 0.0, 1.0))
+        active_model_label = f"ensemble({1.0 - w:.2f}*{model_name} + {w:.2f}*{XLSR_WILD_REPO_ID}@{XLSR_WILD_REVISION[:7]})"
 
     segments: list[SegmentScore] = []
     scores: list[float] = []
     for start_sec, end_sec, chunk in windows:
         feats = _compute_spectral_features(chunk, TARGET_SR)
         if ml_mode == "real":
-            risk = _xlsr_wild_score_chunk(chunk) if audio_backend == "xlsr_wild" else _real_score_chunk(chunk, model_name)
+            if audio_backend == "xlsr_wild":
+                risk = _xlsr_wild_score_chunk(chunk)
+            elif audio_backend == "ensemble":
+                p_g = _real_score_chunk(chunk, model_name)
+                p_x = _xlsr_wild_score_chunk(chunk)
+                risk = fuse_audio_probs(p_g, p_x, xlsr_weight=xlsr_weight)
+            else:
+                risk = _real_score_chunk(chunk, model_name)
         else:
             risk = _light_score_chunk(chunk, feats)
         scores.append(risk)

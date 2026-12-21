@@ -85,8 +85,11 @@ Defaults stay untouched (`ensemble` visual + `wav2vec2` audio). Opt-in adapters 
   - `siglip_dinov2`: `Bombek1/ai-image-detector-siglip-dinov2` (requires optional `timm`/`peft` + `SIGNET_SIGLIP_DINOV2_DIR`).
   - `siglip_dinov2_onnx`: `kilianssl/ai-picture-detector` split CPU int8 graphs (`384×384` bilinear `[-1, 1]` SigLIP2, `392×392` bicubic ImageNet DINOv2; requires `onnxruntime` + `SIGNET_SIGLIP_DINOV2_ONNX_DIR`).
   - *Caveats:* Photographic focus; weaker below `128×128 px`; ~9% FPR on cluttered COCO-style photos; quantized graphs can false-alarm on filtered selfies/portrait mode/heavy HDR.
-- **Audio (`SIGNET_AUDIO_BACKEND=wav2vec2|xlsr_wild`, `SIGNET_AUDIO_MODEL_ID`):**
-  - Default `wav2vec2` model: `Gustking/wav2vec2-large-xlsr-deepfake-audio-classification` (Safetensors `AutoModelForAudioClassification`, `Wav2Vec2-XLS-R-300M` fine-tuned on ASVspoof 2019; `id2label` resolved dynamically).
+- **Visual (`SIGNET_VISUAL_BACKEND=ensemble|legacy_ensemble|dima806|community_forensics|siglip_dinov2|siglip_dinov2_onnx`):**
+  - **Promoted default (`ensemble`):** `buildborderless/CommunityForensics-DeepfakeDet-ViT` (`mit`, FP32 `model.safetensors`) + `signet_vit_modern` fused in **logit space** (`SIGNET_VISUAL_FUSION=logit`, `SIGNET_CF_TEMP=1.0`). On 120 unseen `OpenFake core/test` images (15 generators), `dima806` exhibited severe OOD inversion (`0.1422` ROC-AUC), whereas `CommunityForensics + signet_vit_modern` logit fusion reaches **`0.9311` ROC-AUC** (`0.8480` 5-fold OOF F1 with `T=4.0`). `dima806` remains available via `SIGNET_VISUAL_BACKEND=legacy_ensemble` or `dima806` for ablation reproducibility.
+- **Audio (`SIGNET_AUDIO_BACKEND=wav2vec2|gustking|xlsr_wild|ensemble`, `SIGNET_AUDIO_MODEL_ID`):**
+  - Default commercial-safe `wav2vec2` / `gustking` model: `Gustking/wav2vec2-large-xlsr-deepfake-audio-classification` (`apache-2.0`, Safetensors `AutoModelForAudioClassification`, `Wav2Vec2-XLS-R-300M` fine-tuned on ASVspoof 2019; `id2label` resolved dynamically).
+  - Opt-in `ensemble` blends `Gustking` (`apache-2.0`) + `xlsr_wild` (`CC-BY-NC-4.0`, non-commercial caveat!) via `SIGNET_AUDIO_ENSEMBLE_XLSR_WEIGHT=0.65` (**`0.9568` ROC-AUC**, **`0.9277` 5-fold OOF F1**, **`55%` `elevenlabs` recall**, **`95%` real specificity** on 240 paired clips).
   - Optional alternatives:
     - `garystafford/wav2vec2-deepfake-voice-detector` (transfer-learned from `Gustking` on 1,866 modern TTS clips; small 187-clip validation set)
     - `MelodyMachine/Deepfake-audio-detection-V2` (lighter 378 MB `wav2vec2-base` `apache-2.0`; self-reported accuracy only)

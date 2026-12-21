@@ -102,6 +102,24 @@ def _load_community_forensics_model(repo_id: str = COMMUNITY_FORENSICS_REPO_ID):
     return processor, model, torch, {"missing_keys": missing, "unexpected_keys": unexpected}
 
 
+def fuse_probs_logit_space(
+    p_a: float,
+    p_b: float,
+    weight_a: float = 0.5,
+    weight_b: float = 0.5,
+    eps: float = 1e-5,
+) -> float:
+    """Fuse two probabilities in logit space with safe boundary clipping."""
+    pa = float(np.clip(p_a, eps, 1.0 - eps))
+    pb = float(np.clip(p_b, eps, 1.0 - eps))
+    w_sum = max(1e-6, weight_a + weight_b)
+    wa, wb = weight_a / w_sum, weight_b / w_sum
+    za = float(np.log(pa / (1.0 - pa)))
+    zb = float(np.log(pb / (1.0 - pb)))
+    z = float(np.clip(wa * za + wb * zb, -40.0, 40.0))
+    return round(float(1.0 / (1.0 + np.exp(-z))), 4)
+
+
 def _score_community_forensics(img: Image.Image, repo_id: str = COMMUNITY_FORENSICS_REPO_ID) -> float:
     processor, model, torch, _meta = _load_community_forensics_model(repo_id)
     inputs = processor(images=img.convert("RGB"), return_tensors="pt")
@@ -309,13 +327,27 @@ def _real_score_image(
     secondary_weight: float = 0.5,
     modern_temp: float = 1.0,
     disagreement_threshold: float = 0.35,
-    visual_backend: Literal["ensemble", "siglip_dinov2", "siglip_dinov2_onnx", "community_forensics"] = "ensemble",
+    visual_backend: Literal[
+        "ensemble",
+        "legacy_ensemble",
+        "dima806",
+        "siglip_dinov2",
+        "siglip_dinov2_onnx",
+        "community_forensics",
+    ] = "ensemble",
     plugin_model_dir: str = "",
+    visual_fusion: Literal["logit", "prob"] = "logit",
+    cf_temp: float = 1.0,
 ) -> tuple[float, list[str], dict[str, float], str | None, str | None]:
-    """Run visual scoring with configurable weights, temperature scaling, plug-ins, and disagreement detection."""
+    """Run visual scoring with promoted CF+modern default, legacy dima806 option, and disagreement detection."""
+    if visual_backend == "dima806":
+        d_score = _score_single_model(img, model_name)
+        d_label = _public_model_label(model_name)
+        return d_score, [d_label], {d_label: d_score}, None, None
+
     if visual_backend == "community_forensics":
         try:
-            cf_score = _score_community_forensics(img)
+            cf_score = _apply_temperature(_score_community_forensics(img), cf_temp)
             return (
                 cf_score,
                 [COMMUNITY_FORENSICS_REPO_ID],
@@ -325,7 +357,7 @@ def _real_score_image(
             )
         except Exception as exc:
             logger.warning("community_forensics backend failed, falling back to default ensemble: %s", exc)
-            plugin_fallback_warn: str | None = f"community_forensics unavailable ({exc}); fell back to default ensemble."
+            plugin_fallback_warn: str | None = f"community_forensics unavailable ({exc}); fell back to legacy ensemble."
     elif visual_backend in ("siglip_dinov2", "siglip_dinov2_onnx"):
         p_score, p_label, p_warn = _try_siglip_dinov2_plugin(img, visual_backend, plugin_model_dir)
         if p_score is not None and p_label:
@@ -333,6 +365,44 @@ def _real_score_image(
         plugin_fallback_warn = p_warn
     else:
         plugin_fallback_warn = None
+
+    # Promoted default: CommunityForensics (FP32 MIT) + signet_vit_modern with logit-space fusion
+    if visual_backend == "ensemble":
+        try:
+            cf_raw = _score_community_forensics(img)
+            cf_score = _apply_temperature(cf_raw, cf_temp)
+            cf_label = COMMUNITY_FORENSICS_REPO_ID
+            active_models: list[str] = [cf_label]
+            per_model_scores: dict[str, float] = {cf_label: cf_score}
+            warnings: list[str] = []
+            disagreement_warning: str | None = None
+
+            if general_ai_model_name and general_ai_model_name != cf_label:
+                if _is_missing_local_checkpoint(general_ai_model_name):
+                    msg = f"Local checkpoint missing for {Path(general_ai_model_name).name}; using CommunityForensics solo."
+                    warnings.append(msg)
+                    return cf_score, active_models, per_model_scores, None, " ".join(warnings)
+                mod_raw = _score_single_model(img, general_ai_model_name)
+                mod_score = _apply_temperature(mod_raw, modern_temp)
+                mod_label = _public_model_label(general_ai_model_name)
+                active_models.append(mod_label)
+                per_model_scores[mod_label] = mod_score
+                if visual_fusion == "logit":
+                    fused = fuse_probs_logit_space(cf_score, mod_score, primary_weight, secondary_weight)
+                else:
+                    w_sum = max(1e-6, primary_weight + secondary_weight)
+                    fused = round(float(np.clip((primary_weight * cf_score + secondary_weight * mod_score) / w_sum, 0.0, 1.0)), 4)
+                if abs(cf_score - mod_score) >= disagreement_threshold:
+                    disagreement_warning = (
+                        f"Detectors disagree by {abs(cf_score - mod_score) * 100:.1f}% "
+                        f"({cf_label}={cf_score * 100:.1f}% vs. {mod_label}={mod_score * 100:.1f}%). "
+                        "Review provenance metadata or inspect manually."
+                    )
+                return fused, active_models, per_model_scores, disagreement_warning, None
+            return cf_score, active_models, per_model_scores, None, None
+        except Exception as exc:
+            logger.warning("Default CommunityForensics+modern ensemble unavailable, falling back to legacy dima806: %s", exc)
+            plugin_fallback_warn = f"CommunityForensics unavailable ({exc}); fell back to legacy dima806 ensemble."
 
     primary = _score_single_model(img, model_name)
     primary_label = _public_model_label(model_name)
@@ -490,8 +560,17 @@ def analyze_visual(
     secondary_weight: float = 0.5,
     modern_temp: float = 1.0,
     disagreement_threshold: float = 0.35,
-    visual_backend: Literal["ensemble", "siglip_dinov2", "siglip_dinov2_onnx", "community_forensics"] = "ensemble",
+    visual_backend: Literal[
+        "ensemble",
+        "legacy_ensemble",
+        "dima806",
+        "siglip_dinov2",
+        "siglip_dinov2_onnx",
+        "community_forensics",
+    ] = "ensemble",
     plugin_model_dir: str = "",
+    visual_fusion: Literal["logit", "prob"] = "logit",
+    cf_temp: float = 1.0,
 ) -> dict[str, Any]:
     """Analyze image or video key-frames with ELA + high-frequency residuals or dual ViT."""
     raw_frames = _extract_image_frames(data) if media_type == "image" else _extract_video_keyframes(data)
@@ -518,6 +597,8 @@ def analyze_visual(
                 disagreement_threshold=disagreement_threshold,
                 visual_backend=visual_backend,
                 plugin_model_dir=plugin_model_dir,
+                visual_fusion=visual_fusion,
+                cf_temp=cf_temp,
             )
             per_model_scores = frame_per_model
             if frame_disagree:

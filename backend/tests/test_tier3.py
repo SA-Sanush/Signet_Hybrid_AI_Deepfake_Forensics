@@ -195,3 +195,29 @@ def test_community_forensics_single_logit_sigmoid_polarity():
     assert single_logit_to_fake_prob(4.0, invert=True) < 0.02
     assert single_logit_to_fake_prob(1000.0) == 1.0
     assert single_logit_to_fake_prob(-1000.0) == 0.0
+
+
+def test_logit_fusion_edge_clipping_and_audio_ensemble_helper():
+    from app.config import Settings
+    from app.services.audio_forensics import fuse_audio_probs
+    from app.services.visual_forensics import fuse_probs_logit_space
+
+    # Safe boundary clipping on exact 0.0 and 1.0
+    assert fuse_probs_logit_space(0.0, 1.0, 0.5, 0.5) == 0.5
+    assert fuse_probs_logit_space(0.0, 0.0, 0.5, 0.5) < 0.001
+    assert fuse_probs_logit_space(1.0, 1.0, 0.5, 0.5) > 0.999
+
+    # Audio ensemble blend helper
+    assert fuse_audio_probs(0.2, 0.8, xlsr_weight=0.65) == 0.59
+    assert fuse_audio_probs(0.2, 0.8, xlsr_weight=0.0) == 0.2
+    assert fuse_audio_probs(0.2, 0.8, xlsr_weight=1.0) == 0.8
+
+    # Default config promotes CF+modern logit ensemble & commercial-safe gustking audio
+    cfg = Settings()
+    assert cfg.signet_visual_backend == "ensemble"
+    assert cfg.signet_visual_fusion == "logit"
+    assert cfg.signet_audio_backend == "wav2vec2"
+    assert cfg.signet_audio_ensemble_xlsr_weight == 0.65
+
+    legacy = Settings(signet_visual_backend="legacy_ensemble")
+    assert legacy.signet_visual_backend == "legacy_ensemble"
