@@ -9,6 +9,9 @@ PROJECT_ID="${GCP_PROJECT_ID:?Set GCP_PROJECT_ID}"
 REGION="${GCP_REGION:-us-central1}"
 SERVICE_NAME="${CLOUD_RUN_SERVICE:-signet-backend}"
 ML_MODE="${SIGNET_ML_MODE:-light}"
+CF_TEMP="${SIGNET_CF_TEMP:-4.0}"
+RPC_URL="${SIGNET_RPC_URL:-https://sepolia.base.org}"
+ALLOWED_ORIGINS="${SIGNET_ALLOWED_ORIGINS:-https://sa-sanush.github.io}"
 
 MEMORY="1Gi"
 CPU="1"
@@ -17,9 +20,13 @@ if [ "$ML_MODE" = "real" ]; then
   CPU="2"
 fi
 
-# Optional live-demo calibration: append SIGNET_CF_TEMP=4.0 (default 1.0 conservative: OpenFake 120 @ 0.50 =>
-# TP=26/60, FP=0/60, F1=0.6047, disagreement=41.7%; T=4.0 => TP=38/60, FP=3/60, F1=0.7525, disagreement=36.7%).
-# compute_verdict() uses a hard 0.50 binary cutoff and T=4.0 was tuned on a modest n=60/60 holdout.
+# Note: --max-instances 1 keeps ephemeral signet.db and vault_storage/ consistent across
+# analyze -> seal -> verify during live demos. Models are NOT baked into backend/Dockerfile;
+# in SIGNET_ML_MODE=real, weights download from Hugging Face Hub on cold start.
+ENV_VARS="SIGNET_ENV=prod,SIGNET_ML_MODE=${ML_MODE},SIGNET_CF_TEMP=${CF_TEMP},SIGNET_REQUIRE_AUTH=true,SIGNET_RPC_URL=${RPC_URL},SIGNET_ALLOWED_ORIGINS=${ALLOWED_ORIGINS},GEMINI_MODEL=gemini-3.5-flash-lite"
+if [ -n "${SIGNET_CONTRACT_ADDRESS:-}" ]; then
+  ENV_VARS="${ENV_VARS},SIGNET_CONTRACT_ADDRESS=${SIGNET_CONTRACT_ADDRESS}"
+fi
 
 gcloud run deploy "$SERVICE_NAME" \
   --project "$PROJECT_ID" \
@@ -27,6 +34,10 @@ gcloud run deploy "$SERVICE_NAME" \
   --source ./backend \
   --memory "$MEMORY" \
   --cpu "$CPU" \
+  --min-instances 0 \
+  --max-instances 1 \
+  --cpu-boost \
+  --timeout 300 \
   --allow-unauthenticated \
-  --set-env-vars "SIGNET_ENV=prod,SIGNET_ML_MODE=${ML_MODE},SIGNET_REQUIRE_AUTH=true,SIGNET_ALLOWED_ORIGINS=https://sa-sanush.github.io,GEMINI_MODEL=gemini-3.5-flash-lite" \
+  --set-env-vars "$ENV_VARS" \
   --set-secrets "SIGNET_VAULT_KEY=SIGNET_VAULT_KEY:latest,SIGNET_API_KEY=SIGNET_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest"
