@@ -2,6 +2,14 @@
 
 **Signet** is a privacy-preserving media authenticity platform combining **Multimodal AI Forensics** (Wav2Vec 2.0 audio + Vision Transformer / ELA visual inspection), **Cryptographic Provenance** (C2PA Content Credentials + AES-256-GCM off-chain encrypted vault), **Immutable EVM Anchoring** (`SignetRegistry.sol` in Solidity `^0.8.24`), and **Codec Compression Robustness Benchmarking**.
 
+## Live Deployments (Base Sepolia · `chainId: 84532`)
+
+| Contract / App | Address / URL | Verification |
+|---|---|---|
+| **SignetRegistry.sol** | [`0x0aC741A0F9Bb3872bc6a157a171Af6CDC664f295`](https://sepolia.basescan.org/address/0x0aC741A0F9Bb3872bc6a157a171Af6CDC664f295) | [Sourcify (`exact_match`)](https://repo.sourcify.dev/84532/0x0aC741A0F9Bb3872bc6a157a171Af6CDC664f295) |
+| **SignetMerkleBatch.sol** | [`0x743EE6F02dd4795C3a1C31450e95D44D74Ec90Bb`](https://sepolia.basescan.org/address/0x743EE6F02dd4795C3a1C31450e95D44D74Ec90Bb) | [Sourcify (`exact_match`)](https://repo.sourcify.dev/84532/0x743EE6F02dd4795C3a1C31450e95D44D74Ec90Bb) |
+| **Frontend (GitHub Pages)** | [sa-sanush.github.io/Signet_Hybrid_AI_Deepfake_Forensics](https://sa-sanush.github.io/Signet_Hybrid_AI_Deepfake_Forensics/) | Offline showcase + live Base Sepolia MetaMask wiring |
+
 ## Architecture
 
 ```mermaid

@@ -1,7 +1,9 @@
 {
   "contractName": "SignetRegistry",
-  "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
-  "chainId": 31337,
+  "address": "0x0aC741A0F9Bb3872bc6a157a171Af6CDC664f295",
+  "chainId": 84532,
+  "networkName": "Base Sepolia",
+  "explorerBaseUrl": "https://sepolia.basescan.org",
   "abi": [
     {
       "inputs": [
