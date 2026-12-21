@@ -1,0 +1,31 @@
+services:
+  hardhat:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ./contracts:/app
+    command: sh -c "npm ci && npx hardhat node --hostname 0.0.0.0"
+    ports:
+      - "8545:8545"
+
+  backend:
+    build: ./backend
+    environment:
+      SIGNET_ENV: dev
+      SIGNET_ML_MODE: ${SIGNET_ML_MODE:-light}
+      SIGNET_RPC_URL: http://hardhat:8545
+      SIGNET_API_KEY: ${SIGNET_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    volumes:
+      - ./backend/vault_storage:/app/vault_storage
+    ports:
+      - "8000:8000"
+    depends_on:
+      - hardhat
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend

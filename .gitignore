@@ -1,0 +1,45 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Signet Off-Chain Encrypted Vault & Local DB
+vault_storage/
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Hardhat / Frontend
+node_modules/
+dist/
+build/
+coverage/
+cache/
+artifacts/
+typechain-types/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ML Model Weights & Checkpoints
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.onnx
+*.ckpt
+ml/weights/
+ml/checkpoints/
+huggingface_cache/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp

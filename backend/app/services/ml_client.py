@@ -1,0 +1,70 @@
+from typing import Literal
+
+from app.config import Settings, get_settings
+from app.models.schemas import AIForensicsInfo
+from app.services.audio_forensics import analyze_audio
+from app.services.visual_forensics import analyze_visual
+
+
+def run_ml_forensics(
+    data: bytes,
+    media_type: Literal["audio", "video", "image"],
+    media_hash: str,
+    ml_mode: Literal["light", "real"] = "light",
+    settings: Settings | None = None,
+) -> AIForensicsInfo:
+    """Route uploaded media to audio_forensics and/or visual_forensics."""
+    cfg = settings or get_settings()
+
+    audio_res = None
+    visual_res = None
+
+    if media_type == "audio":
+        audio_res = analyze_audio(data, ml_mode=ml_mode, model_name=cfg.signet_audio_model)
+    elif media_type == "image":
+        visual_res = analyze_visual(
+            data,
+            media_type="image",
+            ml_mode=ml_mode,
+            model_name=cfg.signet_visual_model,
+            general_ai_model_name=cfg.signet_general_ai_visual_model,
+        )
+    elif media_type == "video":
+        visual_res = analyze_visual(
+            data,
+            media_type="video",
+            ml_mode=ml_mode,
+            model_name=cfg.signet_visual_model,
+            general_ai_model_name=cfg.signet_general_ai_visual_model,
+        )
+        try:
+            audio_res = analyze_audio(data, ml_mode=ml_mode, model_name=cfg.signet_audio_model)
+        except Exception:
+            # Silent video streams without an audio track are valid
+            audio_res = None
+
+    scores = []
+    if audio_res is not None:
+        scores.append(audio_res["ai_spoof_score_bps"])
+    if visual_res is not None:
+        scores.append(visual_res["ai_spoof_score_bps"])
+
+    combined_bps = int(round(sum(scores) / len(scores))) if scores else 0
+    spoof_prob = combined_bps / 10000.0
+    confidence = round(max(spoof_prob, 1.0 - spoof_prob), 4)
+
+    return AIForensicsInfo(
+        ml_mode=ml_mode,
+        ai_spoof_score_bps=combined_bps,
+        ai_confidence=confidence,
+        audio_score_bps=audio_res["ai_spoof_score_bps"] if audio_res else None,
+        visual_score_bps=visual_res["ai_spoof_score_bps"] if visual_res else None,
+        model_versions={
+            "audio": audio_res["model_version"] if audio_res else None,
+            "visual": visual_res["model_version"] if visual_res else None,
+        },
+        timeline_segments=audio_res["timeline_segments"] if audio_res else [],
+        frame_scores=visual_res["frame_scores"] if visual_res else [],
+        spectral_features=audio_res["spectral_features"] if audio_res else {},
+        visual_features=visual_res["visual_features"] if visual_res else {},
+    )

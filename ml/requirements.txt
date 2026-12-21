@@ -1,0 +1,11 @@
+# ML training & evaluation dependencies (Colab/Kaggle T4 GPU or Linux CPU).
+# On Python 3.15 Linux CPU:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install transformers>=4.46.0
+numpy>=2.0.0
+scipy>=1.14.0
+scikit-learn>=1.5.0
+pillow>=11.0.0
+soundfile>=0.12.1
+matplotlib>=3.9.0
+transformers>=4.46.0

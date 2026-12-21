@@ -1,0 +1,9 @@
+# Optional heavy ML dependencies for SIGNET_ML_MODE=real (lazy-imported).
+# Python 3.15 (Linux CPU): install PyTorch CPU wheels from the official PyTorch CPU index
+# (torchvision is intentionally omitted because it lacks Python 3.15 wheels; ViT runs via
+# Hugging Face transformers directly on Pillow + numpy + torch):
+#
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install transformers>=4.46.0
+#
+transformers>=4.46.0
