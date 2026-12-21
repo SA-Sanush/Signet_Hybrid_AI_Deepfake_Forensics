@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     signet_private_key: str = ""
     signet_contract_address: str = ""
     signet_ml_mode: Literal["light", "real"] = "light"
-    signet_visual_backend: Literal["ensemble", "siglip_dinov2", "siglip_dinov2_onnx"] = "ensemble"
+    signet_visual_backend: Literal["ensemble", "siglip_dinov2", "siglip_dinov2_onnx", "community_forensics"] = "ensemble"
     signet_audio_backend: Literal["wav2vec2", "xlsr_wild"] = "wav2vec2"
     signet_xlsr_threshold: float = 0.15
     signet_siglip_dinov2_dir: str = ""

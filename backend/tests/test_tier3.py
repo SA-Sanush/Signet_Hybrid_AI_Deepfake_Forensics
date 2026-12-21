@@ -184,3 +184,14 @@ def test_local_model_manifest_integrity_if_present():
         res = client.get("/health/ready")
         assert res.status_code == 200
         assert res.json().get("model_integrity") == "verified"
+
+
+def test_community_forensics_single_logit_sigmoid_polarity():
+    from app.services.visual_forensics import single_logit_to_fake_prob
+
+    assert single_logit_to_fake_prob(0.0) == 0.5
+    assert single_logit_to_fake_prob(4.0) > 0.98
+    assert single_logit_to_fake_prob(-4.0) < 0.02
+    assert single_logit_to_fake_prob(4.0, invert=True) < 0.02
+    assert single_logit_to_fake_prob(1000.0) == 1.0
+    assert single_logit_to_fake_prob(-1000.0) == 0.0

@@ -48,6 +48,67 @@ from app.services.exceptions import CorruptMediaError
 
 logger = logging.getLogger(__name__)
 MAX_VIDEO_KEYFRAMES = 8
+COMMUNITY_FORENSICS_REPO_ID = "buildborderless/CommunityForensics-DeepfakeDet-ViT"
+COMMUNITY_FORENSICS_LICENSE = "mit"
+
+
+def single_logit_to_fake_prob(logit: float, invert: bool = False) -> float:
+    """Convert a single binary logit to P(fake) via numerically stable sigmoid.
+
+    For buildborderless/CommunityForensics-DeepfakeDet-ViT (num_labels=1),
+    the README defines sigmoid(logit) = P(fake) directly (invert=False).
+    """
+    clipped = float(np.clip(logit, -40.0, 40.0))
+    prob = 1.0 / (1.0 + float(np.exp(-clipped)))
+    if invert:
+        prob = 1.0 - prob
+    return round(float(np.clip(prob, 0.0, 1.0)), 4)
+
+
+@lru_cache(maxsize=2)
+def _load_community_forensics_model(repo_id: str = COMMUNITY_FORENSICS_REPO_ID):
+    """Load CommunityForensics-DeepfakeDet-ViT (FP32 model.safetensors, num_labels=1).
+
+    Never uses quantized onnx/model_int8|uint8|q4.onnx exports.
+    """
+    import torch  # lazy import strictly for SIGNET_ML_MODE=real
+    from transformers import CLIPImageProcessor, ViTForImageClassification
+
+    processor = CLIPImageProcessor.from_pretrained(repo_id)
+    model, loading_info = ViTForImageClassification.from_pretrained(
+        repo_id,
+        use_safetensors=True,
+        output_loading_info=True,
+    )
+    if getattr(model.config, "num_labels", None) != 1:
+        raise RuntimeError(
+            f"Expected num_labels=1 for {repo_id}, got {getattr(model.config, 'num_labels', None)}"
+        )
+    missing = list(loading_info.get("missing_keys", []))
+    unexpected = list(loading_info.get("unexpected_keys", []))
+    logger.info(
+        "Loaded community_forensics repo=%s num_labels=1 missing_keys=%d unexpected_keys=%d",
+        repo_id,
+        len(missing),
+        len(unexpected),
+    )
+    if missing or unexpected:
+        logger.warning(
+            "community_forensics loading_info missing=%s unexpected=%s",
+            missing[:10],
+            unexpected[:10],
+        )
+    model.eval()
+    return processor, model, torch, {"missing_keys": missing, "unexpected_keys": unexpected}
+
+
+def _score_community_forensics(img: Image.Image, repo_id: str = COMMUNITY_FORENSICS_REPO_ID) -> float:
+    processor, model, torch, _meta = _load_community_forensics_model(repo_id)
+    inputs = processor(images=img.convert("RGB"), return_tensors="pt")
+    with torch.no_grad():
+        logits = model(**inputs).logits
+        raw_logit = float(logits.float().squeeze().item())
+    return single_logit_to_fake_prob(raw_logit, invert=False)
 
 _SPOOF_LABEL_RE = re.compile(
     r"(?:^|[^a-z])(fake|spoof|artificial|ai|synthetic|deepfake|generated)(?:$|[^a-z])"
@@ -248,11 +309,24 @@ def _real_score_image(
     secondary_weight: float = 0.5,
     modern_temp: float = 1.0,
     disagreement_threshold: float = 0.35,
-    visual_backend: Literal["ensemble", "siglip_dinov2", "siglip_dinov2_onnx"] = "ensemble",
+    visual_backend: Literal["ensemble", "siglip_dinov2", "siglip_dinov2_onnx", "community_forensics"] = "ensemble",
     plugin_model_dir: str = "",
 ) -> tuple[float, list[str], dict[str, float], str | None, str | None]:
     """Run visual scoring with configurable weights, temperature scaling, plug-ins, and disagreement detection."""
-    if visual_backend in ("siglip_dinov2", "siglip_dinov2_onnx"):
+    if visual_backend == "community_forensics":
+        try:
+            cf_score = _score_community_forensics(img)
+            return (
+                cf_score,
+                [COMMUNITY_FORENSICS_REPO_ID],
+                {COMMUNITY_FORENSICS_REPO_ID: cf_score},
+                None,
+                None,
+            )
+        except Exception as exc:
+            logger.warning("community_forensics backend failed, falling back to default ensemble: %s", exc)
+            plugin_fallback_warn: str | None = f"community_forensics unavailable ({exc}); fell back to default ensemble."
+    elif visual_backend in ("siglip_dinov2", "siglip_dinov2_onnx"):
         p_score, p_label, p_warn = _try_siglip_dinov2_plugin(img, visual_backend, plugin_model_dir)
         if p_score is not None and p_label:
             return p_score, [p_label], {p_label: p_score}, None, None
@@ -416,7 +490,7 @@ def analyze_visual(
     secondary_weight: float = 0.5,
     modern_temp: float = 1.0,
     disagreement_threshold: float = 0.35,
-    visual_backend: Literal["ensemble", "siglip_dinov2", "siglip_dinov2_onnx"] = "ensemble",
+    visual_backend: Literal["ensemble", "siglip_dinov2", "siglip_dinov2_onnx", "community_forensics"] = "ensemble",
     plugin_model_dir: str = "",
 ) -> dict[str, Any]:
     """Analyze image or video key-frames with ELA + high-frequency residuals or dual ViT."""
