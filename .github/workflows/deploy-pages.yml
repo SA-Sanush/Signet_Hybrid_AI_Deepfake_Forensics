@@ -27,6 +27,8 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Sync benchmark snapshot into frontend
+        run: cp backend/app/data/benchmark_results.json frontend/src/data/benchmark_results.json
       - name: Install dependencies
         working-directory: frontend
         run: npm ci

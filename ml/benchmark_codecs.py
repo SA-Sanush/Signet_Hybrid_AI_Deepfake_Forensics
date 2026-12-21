@@ -491,7 +491,11 @@ def run_benchmark(dataset_dir: Path | None, generate_demo: bool) -> dict[str, An
     }
 
     OUTPUT_JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_JSON_PATH.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    rendered = json.dumps(payload, indent=2) + "\n"
+    OUTPUT_JSON_PATH.write_text(rendered, encoding="utf-8")
+    frontend_snapshot = ROOT_DIR / "frontend" / "src" / "data" / "benchmark_results.json"
+    if frontend_snapshot.parent.exists():
+        frontend_snapshot.write_text(rendered, encoding="utf-8")
     return payload
 
 

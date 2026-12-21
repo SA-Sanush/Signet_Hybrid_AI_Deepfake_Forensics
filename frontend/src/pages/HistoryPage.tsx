@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Download, Search, Trash2 } from "lucide-react";
-import { clearAllHistory, deleteHistoryRecord, fetchHistory, getVaultDecryptUrl } from "../lib/api";
+import { clearAllHistory, deleteHistoryRecord, fetchHistory, getVaultDecryptUrl, isOfflineError } from "../lib/api";
 import type { HistoryItem, VerdictType } from "../types/api";
 import { ContextualHint } from "../components/ContextualHint";
 import { VerdictBadge } from "../components/VerdictBadge";
@@ -18,6 +18,7 @@ export function HistoryPage() {
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
   const [search, setSearch] = useState("");
   const [verdictFilter, setVerdictFilter] = useState<VerdictType | "ALL">("ALL");
   const [clearing, setClearing] = useState(false);
@@ -54,10 +55,21 @@ export function HistoryPage() {
       verdict: verdictFilter === "ALL" ? undefined : verdictFilter,
     })
       .then((res) => {
-        if (active) setItems(res.items);
+        if (active) {
+          setItems(res.items);
+          setOffline(false);
+          setError(null);
+        }
       })
       .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : "Failed to load history.");
+        if (active) {
+          if (isOfflineError(err)) {
+            setOffline(true);
+            setError(null);
+          } else {
+            setError(err instanceof Error ? err.message : "Failed to load history.");
+          }
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -131,6 +143,12 @@ export function HistoryPage() {
           </span>
         </div>
       </section>
+
+      {offline && (
+        <div className="rounded-2xl border border-stone bg-canvas px-5 py-3.5 text-xs text-secondary">
+          Live FastAPI backend is offline. Vault audit history, decryption, and blockchain sealing require a running backend (<code className="font-mono text-ink">VITE_API_BASE_URL</code> or <code className="font-mono text-ink">./scripts/dev_up.sh</code>).
+        </div>
+      )}
 
       {error && (
         <div

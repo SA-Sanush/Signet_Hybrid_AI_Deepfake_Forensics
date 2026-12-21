@@ -13,6 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import { fetchBenchmarks } from "../lib/api";
+import fallbackBenchmarks from "../data/benchmark_results.json";
 import type { BenchmarkResponse } from "../types/api";
 import { ContextualHint } from "../components/ContextualHint";
 
@@ -71,16 +72,22 @@ function EditorialTooltip({
 export function BenchmarksPage() {
   const [data, setData] = useState<BenchmarkResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [usingSnapshot, setUsingSnapshot] = useState(false);
 
   useEffect(() => {
     let active = true;
     fetchBenchmarks()
       .then((res) => {
-        if (active) setData(res);
+        if (active) {
+          setData(res);
+          setUsingSnapshot(false);
+        }
       })
-      .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : "Failed to load benchmarks.");
+      .catch(() => {
+        if (active) {
+          setData(fallbackBenchmarks as unknown as BenchmarkResponse);
+          setUsingSnapshot(true);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -99,10 +106,10 @@ export function BenchmarksPage() {
     );
   }
 
-  if (error || !data) {
+  if (!data) {
     return (
-      <div className="rounded-2xl bg-tamper-bg p-6 text-sm font-medium text-tamper-text">
-        {error ?? "Benchmark results unavailable."}
+      <div className="rounded-2xl bg-recessed p-6 text-sm text-secondary ring-1 ring-stone">
+        Benchmark results unavailable.
       </div>
     );
   }
@@ -184,6 +191,13 @@ export function BenchmarksPage() {
           </span>
         </div>
       </section>
+
+      {/* Static Snapshot Notice when API is Offline */}
+      {usingSnapshot && (
+        <div className="rounded-2xl border border-stone bg-canvas px-4 py-2.5 text-xs text-secondary">
+          Showing committed benchmark snapshot (live FastAPI backend offline).
+        </div>
+      )}
 
       {/* 4-Tile Asymmetric KPI Bento Strip */}
       <section className="grid grid-cols-12 gap-5">

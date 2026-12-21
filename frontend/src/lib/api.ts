@@ -13,8 +13,29 @@ import type {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 
+export const OFFLINE_BACKEND_MSG =
+  "Live FastAPI backend is offline. Live scanning, vault decryption, and blockchain sealing require a running backend (set VITE_API_BASE_URL or run ./scripts/dev_up.sh locally).";
+
+export function isOfflineError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const msg = err.message.toLowerCase();
+  return (
+    msg.includes("backend is offline") ||
+    msg.includes("failed to fetch") ||
+    msg.includes("networkerror") ||
+    msg.includes("request failed (404)")
+  );
+}
+
 async function handleResponse<T>(res: Response): Promise<T> {
+  const contentType = res.headers.get("content-type") ?? "";
+  if (contentType.includes("text/html")) {
+    throw new Error(OFFLINE_BACKEND_MSG);
+  }
   if (!res.ok) {
+    if ((res.status === 404 || res.status >= 500) && !API_BASE && !contentType.includes("application/json")) {
+      throw new Error(OFFLINE_BACKEND_MSG);
+    }
     let detail = `Request failed (${res.status})`;
     try {
       const data = (await res.json()) as { detail?: string };
@@ -23,6 +44,9 @@ async function handleResponse<T>(res: Response): Promise<T> {
       // keep fallback detail
     }
     throw new Error(detail);
+  }
+  if (!contentType.includes("application/json")) {
+    throw new Error(OFFLINE_BACKEND_MSG);
   }
   return (await res.json()) as T;
 }
@@ -93,11 +117,15 @@ export async function fetchHistory(params?: {
 
 export async function fetchDemoSampleFile(sampleName: string): Promise<File> {
   const res = await fetch(`${API_BASE}/api/v1/demo-samples/${encodeURIComponent(sampleName)}`);
+  const contentType = res.headers.get("content-type") ?? "";
+  if (contentType.includes("text/html") || (!res.ok && res.status === 404 && !API_BASE)) {
+    throw new Error(OFFLINE_BACKEND_MSG);
+  }
   if (!res.ok) {
     throw new Error(`Could not load demo sample (${res.status})`);
   }
   const blob = await res.blob();
-  const mime = res.headers.get("content-type") || (sampleName.endsWith(".png") ? "image/png" : "audio/wav");
+  const mime = contentType || (sampleName.endsWith(".png") ? "image/png" : "audio/wav");
   return new File([blob], sampleName, { type: mime });
 }
 

@@ -112,6 +112,19 @@ def _apply_temperature(prob: float, temperature: float) -> float:
     return round(float(np.clip(scaled, 0.0, 1.0)), 4)
 
 
+def _public_model_label(model_ref: str) -> str:
+    """Shorten local workstation absolute paths to repo-relative or basename labels."""
+    if not model_ref:
+        return model_ref
+    if model_ref.startswith("/") or model_ref.startswith("./") or model_ref.startswith("../"):
+        parts = Path(model_ref).parts
+        if "ml" in parts:
+            idx = len(parts) - 1 - parts[::-1].index("ml")
+            return "/".join(parts[idx:])
+        return Path(model_ref).name
+    return model_ref
+
+
 def _is_missing_local_checkpoint(model_ref: str | None) -> bool:
     if not model_ref:
         return False
@@ -131,28 +144,29 @@ def _real_score_image(
 ) -> tuple[float, list[str], str | None]:
     """Run dual visual check with configurable weights, temperature scaling, and graceful missing-checkpoint fallback."""
     primary = _score_single_model(img, model_name)
-    active = [model_name]
+    active = [_public_model_label(model_name)]
     warning: str | None = None
 
     if general_ai_model_name and general_ai_model_name != model_name:
+        display_secondary = _public_model_label(general_ai_model_name)
         if _is_missing_local_checkpoint(general_ai_model_name):
             warning = (
-                f"Local checkpoint '{general_ai_model_name}' not found; "
-                f"running primary model '{model_name}' only."
+                f"Local checkpoint '{display_secondary}' not found; "
+                f"running primary model '{active[0]}' only."
             )
             logger.warning(warning)
             return round(primary, 4), active, warning
         try:
             raw_secondary = _score_single_model(img, general_ai_model_name)
             secondary = _apply_temperature(raw_secondary, modern_temp)
-            active.append(general_ai_model_name)
+            active.append(display_secondary)
             if primary >= 0.65 and secondary >= 0.65:
                 return round(max(primary, secondary), 4), active, None
             w_sum = max(primary_weight + secondary_weight, 1e-6)
             blended = (primary_weight * primary + secondary_weight * secondary) / w_sum
             return round(float(np.clip(blended, 0.0, 1.0)), 4), active, None
         except Exception as exc:
-            warning = f"General AI visual model '{general_ai_model_name}' failed ({exc}); fell back to '{model_name}'."
+            warning = f"General AI visual model '{display_secondary}' failed ({exc}); fell back to '{active[0]}'."
             logger.warning(warning)
     return round(primary, 4), active, warning
 
