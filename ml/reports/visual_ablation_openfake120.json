@@ -1,0 +1,159 @@
+{
+  "samples": 120,
+  "ml_mode": "real",
+  "visual_backend": "ensemble",
+  "datasets": [
+    {
+      "repo_id": "ComplexDataLab/OpenFake",
+      "config": "core",
+      "split": "test",
+      "revision": "d55c35d7425ae688a161c5026000352e0e91d331",
+      "live_sha": "d55c35d7425ae688a161c5026000352e0e91d331",
+      "license": "cc-by-nc-4.0"
+    }
+  ],
+  "real_class_fpr": 0.0833,
+  "mean_latency_ms": 1587.03,
+  "results": [
+    {
+      "system": "C2PA only",
+      "accuracy": 0.5,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1_score": 0.0,
+      "roc_auc": 0.5,
+      "ece": 0.5
+    },
+    {
+      "system": "AI only (primary ViT)",
+      "accuracy": 0.3917,
+      "precision": 0.0667,
+      "recall": 0.0167,
+      "f1_score": 0.0267,
+      "roc_auc": 0.1422,
+      "ece": 0.4991
+    },
+    {
+      "system": "Dual-ViT Ensemble",
+      "accuracy": 0.625,
+      "precision": 0.8,
+      "recall": 0.3333,
+      "f1_score": 0.4706,
+      "roc_auc": 0.7192,
+      "ece": 0.2076
+    },
+    {
+      "system": "Hybrid (C2PA + Dual-ViT)",
+      "accuracy": 0.625,
+      "precision": 0.8,
+      "recall": 0.3333,
+      "f1_score": 0.4706,
+      "roc_auc": 0.7192,
+      "ece": 0.2076
+    }
+  ],
+  "per_generator": {
+    "docci": {
+      "count": 14,
+      "label": 0,
+      "accuracy": 0.8571,
+      "mean_spoof_score": 0.2795
+    },
+    "ernie-image": {
+      "count": 1,
+      "label": 1,
+      "accuracy": 0.0,
+      "mean_spoof_score": 0.4878
+    },
+    "ernie-image-turbo": {
+      "count": 2,
+      "label": 1,
+      "accuracy": 0.0,
+      "mean_spoof_score": 0.4911
+    },
+    "flux.2-klein-9b": {
+      "count": 10,
+      "label": 1,
+      "accuracy": 0.0,
+      "mean_spoof_score": 0.2464
+    },
+    "gpt-image-1.5": {
+      "count": 9,
+      "label": 1,
+      "accuracy": 0.2222,
+      "mean_spoof_score": 0.3914
+    },
+    "ideogram-2.0": {
+      "count": 1,
+      "label": 1,
+      "accuracy": 1.0,
+      "mean_spoof_score": 0.5243
+    },
+    "illustrious": {
+      "count": 10,
+      "label": 1,
+      "accuracy": 0.4,
+      "mean_spoof_score": 0.4072
+    },
+    "imagenet": {
+      "count": 46,
+      "label": 0,
+      "accuracy": 0.9348,
+      "mean_spoof_score": 0.282
+    },
+    "midjourney-7": {
+      "count": 6,
+      "label": 1,
+      "accuracy": 0.5,
+      "mean_spoof_score": 0.5101
+    },
+    "nano-banana-pro": {
+      "count": 1,
+      "label": 1,
+      "accuracy": 1.0,
+      "mean_spoof_score": 0.5002
+    },
+    "recraft-v2": {
+      "count": 1,
+      "label": 1,
+      "accuracy": 1.0,
+      "mean_spoof_score": 0.5571
+    },
+    "recraft-v3": {
+      "count": 1,
+      "label": 1,
+      "accuracy": 1.0,
+      "mean_spoof_score": 0.5888
+    },
+    "seedream-v5.0": {
+      "count": 1,
+      "label": 1,
+      "accuracy": 0.0,
+      "mean_spoof_score": 0.0559
+    },
+    "sora-2": {
+      "count": 1,
+      "label": 1,
+      "accuracy": 1.0,
+      "mean_spoof_score": 0.5723
+    },
+    "veo-3": {
+      "count": 2,
+      "label": 1,
+      "accuracy": 1.0,
+      "mean_spoof_score": 0.6056
+    },
+    "wan-video-2.5": {
+      "count": 4,
+      "label": 1,
+      "accuracy": 0.0,
+      "mean_spoof_score": 0.3613
+    },
+    "z-image-turbo": {
+      "count": 10,
+      "label": 1,
+      "accuracy": 0.4,
+      "mean_spoof_score": 0.4811
+    }
+  }
+}

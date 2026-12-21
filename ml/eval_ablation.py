@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -95,15 +96,31 @@ def main() -> None:
     if len(samples) < 2:
         raise ValueError(f"Need at least 2 images (found {len(samples)}).")
 
+    manifest_models: dict[str, str] = {}
+    manifest_meta: list[dict[str, object]] = []
+    manifest_path = args.dataset_dir / "manifest.json"
+    if manifest_path.is_file():
+        try:
+            mdata = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest_meta = list(mdata.get("datasets", []))
+            for entry in mdata.get("samples", []):
+                if isinstance(entry, dict) and entry.get("path"):
+                    manifest_models[str(entry["path"])] = str(entry.get("model", "unknown"))
+        except Exception:
+            pass
+
     y_true: list[int] = []
     c2pa_scores: list[float] = []
     primary_ai_scores: list[float] = []
     dual_vit_scores: list[float] = []
     hybrid_scores: list[float] = []
+    latencies_ms: list[float] = []
+    gen_buckets: dict[str, dict[str, object]] = {}
 
-    for path, label in samples:
+    for idx, (path, label) in enumerate(samples, start=1):
         raw = path.read_bytes()
         mime = "image/png" if path.suffix.lower() == ".png" else "image/jpeg"
+        t0 = time.perf_counter()
         c2pa = inspect_c2pa_manifest(raw, mime)
         c2pa_flag = 1.0 if (c2pa.c2pa_declares_ai or c2pa.c2pa_tampered) else 0.0
 
@@ -131,6 +148,7 @@ def main() -> None:
                 else cfg.signet_siglip_dinov2_dir
             ),
         )["overall_spoof_score"]
+        latencies_ms.append((time.perf_counter() - t0) * 1000.0)
         hybrid = 1.0 if c2pa_flag >= 1.0 else dual
 
         y_true.append(label)
@@ -139,15 +157,50 @@ def main() -> None:
         dual_vit_scores.append(float(dual))
         hybrid_scores.append(float(hybrid))
 
+        rel = str(path.relative_to(args.dataset_dir))
+        gen = manifest_models.get(rel, "real" if label == 0 else "unknown")
+        bucket = gen_buckets.setdefault(gen, {"label": label, "scores": [], "correct": 0, "total": 0})
+        bucket["scores"].append(float(hybrid))  # type: ignore[union-attr]
+        bucket["total"] = int(bucket["total"]) + 1  # type: ignore[arg-type]
+        if (1 if hybrid >= cfg.signet_ai_threshold else 0) == label:
+            bucket["correct"] = int(bucket["correct"]) + 1  # type: ignore[arg-type]
+
+        if idx % 20 == 0 or idx == len(samples):
+            print(f"[{idx}/{len(samples)}] mean_latency_ms={np.mean(latencies_ms):.1f}", flush=True)
+
     rows = [
         _metrics_row("C2PA only", y_true, c2pa_scores),
         _metrics_row("AI only (primary ViT)", y_true, primary_ai_scores),
         _metrics_row("Dual-ViT Ensemble", y_true, dual_vit_scores),
         _metrics_row("Hybrid (C2PA + Dual-ViT)", y_true, hybrid_scores, threshold=cfg.signet_ai_threshold),
     ]
+    real_scores = [s for y, s in zip(y_true, hybrid_scores) if y == 0]
+    real_fpr = round(float(np.mean([1 if s >= cfg.signet_ai_threshold else 0 for s in real_scores])), 4) if real_scores else 0.0
+    per_generator: dict[str, dict[str, object]] = {}
+    for gen, b in sorted(gen_buckets.items()):
+        total_g = int(b["total"])  # type: ignore[arg-type]
+        correct_g = int(b["correct"])  # type: ignore[arg-type]
+        sc_g = list(b["scores"])  # type: ignore[arg-type]
+        per_generator[gen] = {
+            "count": total_g,
+            "label": int(b["label"]),  # type: ignore[arg-type]
+            "accuracy": round(correct_g / max(1, total_g), 4),
+            "mean_spoof_score": round(float(np.mean(sc_g)), 4) if sc_g else 0.0,
+        }
+
     md = _to_markdown(rows)
     args.output_json.parent.mkdir(parents=True, exist_ok=True)
-    args.output_json.write_text(json.dumps({"samples": len(samples), "ml_mode": cfg.signet_ml_mode, "results": rows}, indent=2) + "\n", encoding="utf-8")
+    payload = {
+        "samples": len(samples),
+        "ml_mode": cfg.signet_ml_mode,
+        "visual_backend": args.visual_backend,
+        "datasets": manifest_meta,
+        "real_class_fpr": real_fpr,
+        "mean_latency_ms": round(float(np.mean(latencies_ms)), 2) if latencies_ms else 0.0,
+        "results": rows,
+        "per_generator": per_generator,
+    }
+    args.output_json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     args.output_md.write_text(md, encoding="utf-8")
     print(md)
 

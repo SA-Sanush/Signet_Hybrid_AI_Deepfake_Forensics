@@ -184,6 +184,7 @@ def main() -> None:
     parser.add_argument("--ml-mode", choices=("light", "real"), default="real")
     parser.add_argument("--eval-mode", choices=("sliding", "full-clip"), default="sliding")
     parser.add_argument("--stratified-per-engine", type=int, default=0, help="If >0, sample K clips per fake TTS engine + K*num_engines real clips.")
+    parser.add_argument("--clip-list-from", type=Path, default=None, help="Load exact selected_clip_paths from an existing eval JSON for paired comparison.")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--batch-size", type=int, default=1, help="Batch size for full-clip mode (useful on GPU).")
     parser.add_argument("--resume", action="store_true", help="Resume from existing JSONL checkpoint.")
@@ -194,12 +195,23 @@ def main() -> None:
     settings = get_settings()
     model_name = args.model_name or settings.effective_audio_model_id
     manifest_engines = _load_manifest_engines(args.dataset_dir)
-    samples, sample_strategy = _select_samples(
-        args.dataset_dir,
-        manifest_engines,
-        stratified_per_engine=args.stratified_per_engine or None,
-        seed=args.seed,
-    )
+    if args.clip_list_from is not None:
+        ref = json.loads(args.clip_list_from.read_text(encoding="utf-8"))
+        rel_list = list(ref["selected_clip_paths"])
+        samples = []
+        for rel in rel_list:
+            abs_p = args.dataset_dir / rel
+            label = 1 if str(rel).startswith("fake/") else 0
+            eng = manifest_engines.get(rel) or _infer_engine_from_filename(abs_p)
+            samples.append((abs_p, label, rel, eng))
+        sample_strategy = f"paired_from:{args.clip_list_from.name}"
+    else:
+        samples, sample_strategy = _select_samples(
+            args.dataset_dir,
+            manifest_engines,
+            stratified_per_engine=args.stratified_per_engine or None,
+            seed=args.seed,
+        )
     if len(samples) < 2:
         raise ValueError(f"Need at least 2 audio files (found {len(samples)}).")
 
@@ -219,7 +231,31 @@ def main() -> None:
 
     # Optional lazy loader for full-clip batched inference (with CUDA fp16 when available)
     fc_state: tuple[Any, Any, Any, str, int, bool] | None = None
-    if args.eval_mode == "full-clip" and args.ml_mode == "real" and pending:
+    extra_meta: dict[str, Any] = {}
+    if args.audio_backend == "xlsr_wild" and args.ml_mode == "real":
+        from app.services.audio_forensics import (
+            XLSR_WILD_LICENSE,
+            XLSR_WILD_REPO_ID,
+            XLSR_WILD_REVISION,
+            _load_xlsr_wild_model,
+        )
+
+        _m, _t, _d, load_meta = _load_xlsr_wild_model()
+        model_name = f"{XLSR_WILD_REPO_ID}@{XLSR_WILD_REVISION[:7]}"
+        extra_meta = {
+            "license": XLSR_WILD_LICENSE,
+            "revision": XLSR_WILD_REVISION,
+            "missing_keys": load_meta["missing_keys"],
+            "unexpected_keys": load_meta["unexpected_keys"],
+            "missing_keys_count": len(load_meta["missing_keys"]),
+            "unexpected_keys_count": len(load_meta["unexpected_keys"]),
+        }
+        print(
+            f"Loaded xlsr_wild revision={XLSR_WILD_REVISION} "
+            f"missing_keys={len(load_meta['missing_keys'])} unexpected_keys={len(load_meta['unexpected_keys'])}",
+            flush=True,
+        )
+    elif args.eval_mode == "full-clip" and args.ml_mode == "real" and pending:
         import torch
         from transformers import AutoFeatureExtractor, AutoModelForAudioClassification
 
@@ -240,6 +276,15 @@ def main() -> None:
     new_latencies: list[float] = []
     batch_size = max(1, args.batch_size if args.eval_mode == "full-clip" else 1)
 
+    if args.audio_backend == "xlsr_wild" and args.eval_mode == "full-clip" and args.ml_mode == "real":
+        from app.services.audio_forensics import _xlsr_wild_score_chunk
+
+        def _score_one_xlsr(raw: bytes) -> float:
+            wav = decode_audio_16k_mono(raw)
+            return _xlsr_wild_score_chunk(wav)
+    else:
+        _score_one_xlsr = None
+
     with ckpt_path.open("a", encoding="utf-8") as ckpt_fh:
         for b_start in range(0, len(pending), batch_size):
             batch = pending[b_start : b_start + batch_size]
@@ -250,6 +295,14 @@ def main() -> None:
                 scores = _score_full_clip_batch(waves, extractor, model, torch_mod, device, fake_idx, use_fp16)
                 per_ms = ((time.perf_counter() - t0) * 1000.0) / len(batch)
                 batch_results = list(zip(scores, [per_ms] * len(batch)))
+            elif _score_one_xlsr is not None:
+                batch_results = []
+                for path, _lbl, _rel, _eng in batch:
+                    raw = path.read_bytes()
+                    t0 = time.perf_counter()
+                    score = _score_one_xlsr(raw)
+                    dt_ms = (time.perf_counter() - t0) * 1000.0
+                    batch_results.append((score, dt_ms))
             else:
                 batch_results = []
                 for path, _lbl, _rel, _eng in batch:
@@ -342,6 +395,7 @@ def main() -> None:
         "mean_latency_ms": round(float(np.mean(all_latencies)), 2),
         "per_tts_engine": per_tts_engine,
         "selected_clip_paths": selected_paths,
+        **extra_meta,
     }
 
     args.output_json.parent.mkdir(parents=True, exist_ok=True)

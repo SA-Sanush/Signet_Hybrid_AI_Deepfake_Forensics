@@ -22,6 +22,10 @@ WINDOW_SEC = 2.0
 HOP_SEC = 0.5
 FFMPEG_TIMEOUT_SEC = 20
 DEFAULT_AUDIO_MODEL_ID = "Gustking/wav2vec2-large-xlsr-deepfake-audio-classification"
+XLSR_WILD_REPO_ID = "eliya/forensics_0.3B_xlsr_wild_deepfake_classifier"
+XLSR_WILD_REVISION = "0cbc87b3fbd683ff8c8c961bcf244a8d5f1bcf02"
+XLSR_WILD_SAFETENSORS = "checkpoint_epoch_4.safetensors"
+XLSR_WILD_LICENSE = "cc-by-nc-4.0"
 
 _FAKE_LABEL_TOKENS = frozenset({"fake", "deepfake", "spoof", "synthetic", "ai"})
 _REAL_LABEL_TOKENS = frozenset({"real", "bonafide", "human", "genuine"})
@@ -261,12 +265,87 @@ def xlsr_logit_to_fake_prob(logit: float) -> float:
 
 
 def _pad_or_trim_5s(chunk: np.ndarray, sr: int = TARGET_SR) -> np.ndarray:
-    target = sr * 5
-    if chunk.size == target:
-        return chunk
-    if chunk.size > target:
-        return chunk[:target]
-    return np.pad(chunk, (0, target - chunk.size), mode="constant")
+    """Match eliya/forensics_0.3B_xlsr_wild_deepfake_classifier inference.py preprocessing."""
+    target = int(sr * 5.0)
+    wav = np.asarray(chunk, dtype=np.float32)
+    if wav.size == 0:
+        return np.zeros(target, dtype=np.float32)
+    wav = wav / (float(np.max(np.abs(wav))) + 1e-8)
+    cur = wav.size
+    if cur < target:
+        reps = (target + cur - 1) // cur
+        wav = np.tile(wav, reps)[:target]
+    elif cur > target:
+        start = (cur - target) // 2
+        wav = wav[start : start + target]
+    return wav.astype(np.float32)
+
+
+@lru_cache(maxsize=1)
+def _load_xlsr_wild_model(
+    repo_id: str = XLSR_WILD_REPO_ID,
+    revision: str = XLSR_WILD_REVISION,
+):
+    """Load eliya/forensics_0.3B_xlsr_wild_deepfake_classifier from SafeTensors strictly."""
+    import importlib.util
+    import torch
+    from huggingface_hub import hf_hub_download
+    from safetensors.torch import load_file
+    from transformers import AutoConfig, Wav2Vec2Model
+
+    model_py_path = hf_hub_download(repo_id=repo_id, filename="model.py", revision=revision)
+    safetensors_path = hf_hub_download(repo_id=repo_id, filename=XLSR_WILD_SAFETENSORS, revision=revision)
+
+    spec = importlib.util.spec_from_file_location("signet_xlsr_wild_model", model_py_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Unable to load model.py from {model_py_path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    # Instantiate architecture via Wav2Vec2Config only so we do not download an extra 1.27 GB
+    # base backbone that checkpoint_epoch_4.safetensors immediately overwrites.
+    orig_from_pretrained = Wav2Vec2Model.from_pretrained
+    try:
+        def _config_only(backbone_id: str, *args: Any, **kwargs: Any):
+            cfg = AutoConfig.from_pretrained(backbone_id)
+            return Wav2Vec2Model(cfg)
+
+        Wav2Vec2Model.from_pretrained = classmethod(lambda cls, bid, *a, **kw: _config_only(bid, *a, **kw))  # type: ignore[assignment]
+        model = mod.DeepfakeDetector()
+    finally:
+        Wav2Vec2Model.from_pretrained = orig_from_pretrained  # type: ignore[assignment]
+
+    state_dict = load_file(safetensors_path)
+    incompatible = model.load_state_dict(state_dict, strict=False)
+    missing = list(incompatible.missing_keys)
+    unexpected = list(incompatible.unexpected_keys)
+    logger.info(
+        "Loaded xlsr_wild repo=%s rev=%s missing_keys=%d unexpected_keys=%d",
+        repo_id,
+        revision,
+        len(missing),
+        len(unexpected),
+    )
+    allowed_unused = {"projection.0.bias", "projection.0.weight", "projection.2.bias", "projection.2.weight"}
+    unknown_unexpected = [k for k in unexpected if k not in allowed_unused]
+    if missing or unknown_unexpected:
+        raise RuntimeError(
+            f"xlsr_wild state_dict mismatch: missing_keys={missing[:10]} (total {len(missing)}), "
+            f"unexpected_keys={unknown_unexpected[:10]} (total {len(unknown_unexpected)})"
+        )
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model = model.to(device).eval()
+    return model, torch, device, {"missing_keys": missing, "unexpected_keys": unexpected, "revision": revision}
+
+
+def _xlsr_wild_score_chunk(chunk: np.ndarray) -> float:
+    model, torch, device, _meta = _load_xlsr_wild_model()
+    prepared = _pad_or_trim_5s(chunk, TARGET_SR)
+    tensor = torch.from_numpy(prepared).unsqueeze(0).to(device)
+    with torch.no_grad():
+        logit = float(model(tensor).float().squeeze().item())
+    return xlsr_logit_to_fake_prob(logit)
 
 
 def analyze_audio(
@@ -301,14 +380,14 @@ def analyze_audio(
 
     active_model_label = model_name if ml_mode == "real" else "wav2vec2-dsp-light-v1"
     if ml_mode == "real" and audio_backend == "xlsr_wild":
-        active_model_label = f"xlsr_wild (fallback->{model_name}, thresh={xlsr_threshold})"
+        active_model_label = f"{XLSR_WILD_REPO_ID}@{XLSR_WILD_REVISION[:7]}"
 
     segments: list[SegmentScore] = []
     scores: list[float] = []
     for start_sec, end_sec, chunk in windows:
         feats = _compute_spectral_features(chunk, TARGET_SR)
         if ml_mode == "real":
-            risk = _real_score_chunk(chunk, model_name)
+            risk = _xlsr_wild_score_chunk(chunk) if audio_backend == "xlsr_wild" else _real_score_chunk(chunk, model_name)
         else:
             risk = _light_score_chunk(chunk, feats)
         scores.append(risk)

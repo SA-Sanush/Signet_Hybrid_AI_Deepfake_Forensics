@@ -1,0 +1,67 @@
+{
+  "source_checkpoint": "ml/reports/audio_eval_gustking_strat240.checkpoint.jsonl",
+  "samples": 240,
+  "roc_auc": 0.8823,
+  "eer": 0.175,
+  "ece_10bin": 0.084,
+  "at_0_50": {
+    "threshold": 0.5,
+    "f1": 0.8073,
+    "recall": 0.7333,
+    "specificity": 0.9167,
+    "fpr": 0.0833,
+    "elevenlabs_recall": 0.45,
+    "kokoro_recall": 0.6,
+    "confusion_matrix": {
+      "tn": 110,
+      "fp": 10,
+      "fn": 32,
+      "tp": 88
+    }
+  },
+  "optimal_f1": {
+    "threshold": 0.435,
+    "f1": 0.8384,
+    "recall": 0.8,
+    "specificity": 0.8917,
+    "fpr": 0.1083,
+    "elevenlabs_recall": 0.5,
+    "kokoro_recall": 0.65,
+    "confusion_matrix": {
+      "tn": 107,
+      "fp": 13,
+      "fn": 24,
+      "tp": 96
+    }
+  },
+  "optimal_youden_j": {
+    "threshold": 0.4368,
+    "f1": 0.8384,
+    "recall": 0.8,
+    "specificity": 0.8917,
+    "fpr": 0.1083,
+    "elevenlabs_recall": 0.5,
+    "kokoro_recall": 0.65,
+    "confusion_matrix": {
+      "tn": 107,
+      "fp": 13,
+      "fn": 24,
+      "tp": 96
+    }
+  },
+  "bootstrap_95_ci_1000": {
+    "roc_auc": [
+      0.8326,
+      0.9236
+    ],
+    "f1_at_0_50": [
+      0.7407,
+      0.8619
+    ],
+    "eer": [
+      0.1331,
+      0.2537
+    ],
+    "valid_resamples": 1000
+  }
+}
