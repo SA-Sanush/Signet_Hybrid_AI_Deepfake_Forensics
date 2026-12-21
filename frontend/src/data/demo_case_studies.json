@@ -1,0 +1,293 @@
+[
+  {
+    "id": "case-verified-authentic",
+    "label": "Verified Authentic (C2PA)",
+    "is_static_demo": true,
+    "analysis": {
+      "analysis_id": "demo-verified-0001",
+      "media_hash": "0x3a91c4e82f70b5d19e4a2c8f6037b1d458a9e2c7f0134b6d8a2e5f9c1b4d7082",
+      "perceptual_hash": "f0e8c4c2a1b39570",
+      "near_duplicate_match": null,
+      "report_hash": "0x7c12d9e401a8b5f32c6d4e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90123456",
+      "filename": "field_interview_signed.jpg",
+      "media_type": "image",
+      "mime_type": "image/jpeg",
+      "file_size_bytes": 418240,
+      "c2pa": {
+        "has_c2pa": true,
+        "valid": true,
+        "c2pa_tampered": false,
+        "c2pa_declares_ai": false,
+        "signer": "Leica Camera AG (Verified)",
+        "claim_generator": "Leica Content Credentials v2.4",
+        "status_code": "c2pa.manifest.valid",
+        "errors": []
+      },
+      "container_metadata": {
+        "format_name": "JPEG",
+        "has_metadata": true,
+        "suspicious_flags": [],
+        "details": { "camera": "Leica SL3", "color_space": "RGB" }
+      },
+      "ai_forensics": {
+        "ml_mode": "real",
+        "ai_spoof_score_bps": 1120,
+        "ai_confidence": 0.95,
+        "audio_score_bps": null,
+        "visual_score_bps": 1120,
+        "model_versions": {
+          "audio": null,
+          "visual": "dima806/deepfake_vs_real_image_detection + ml/checkpoints/signet_vit_modern"
+        },
+        "active_models": [
+          "dima806/deepfake_vs_real_image_detection",
+          "ml/checkpoints/signet_vit_modern"
+        ],
+        "model_warning": null,
+        "timeline_segments": [],
+        "frame_scores": [
+          {
+            "frame_index": 0,
+            "timestamp_sec": 0.0,
+            "spoof_score_bps": 1120,
+            "risk_score": 0.112,
+            "ela_score": 0.041,
+            "hf_artifact_score": 0.068
+          }
+        ],
+        "spectral_features": {},
+        "visual_features": {
+          "ela_residual_mean": 0.041,
+          "hf_artifact_score": 0.068,
+          "frames_analyzed": 1,
+          "temporal_consistency_score": null
+        }
+      },
+      "verdict": "VERIFIED_AUTHENTIC",
+      "verdict_detail": "AUTHENTIC_PROVENANCE_VERIFIED",
+      "source_reason": "c2pa_verified",
+      "verdict_rationale": "Valid C2PA Content Credentials verified and AI spoof score is low (11.20%).",
+      "created_at": "2026-12-19T10:00:00Z"
+    }
+  },
+  {
+    "id": "case-disclosed-ai",
+    "label": "Disclosed AI (C2PA)",
+    "is_static_demo": true,
+    "analysis": {
+      "analysis_id": "demo-disclosed-0002",
+      "media_hash": "0x8b44e2f190c3d7a51e6f8024b9c1d3e5a7f902468ace13579bdf02468ace1357",
+      "perceptual_hash": "d8c4a2b6e1f03948",
+      "near_duplicate_match": null,
+      "report_hash": "0x4f90a2b4c6d8e0123456789abcdef0123456789abcdef0123456789abcdef012",
+      "filename": "concept_render_openai.png",
+      "media_type": "image",
+      "mime_type": "image/png",
+      "file_size_bytes": 1284096,
+      "c2pa": {
+        "has_c2pa": true,
+        "valid": true,
+        "c2pa_tampered": false,
+        "c2pa_declares_ai": true,
+        "signer": "OpenAI (C2PA Signer)",
+        "claim_generator": "ChatGPT / GPT-Image",
+        "status_code": "c2pa.manifest.valid",
+        "errors": []
+      },
+      "container_metadata": {
+        "format_name": "PNG",
+        "has_metadata": true,
+        "suspicious_flags": [],
+        "details": { "digitalSourceType": "trainedAlgorithmicMedia" }
+      },
+      "ai_forensics": {
+        "ml_mode": "real",
+        "ai_spoof_score_bps": 6420,
+        "ai_confidence": 0.999,
+        "audio_score_bps": null,
+        "visual_score_bps": 6420,
+        "model_versions": {
+          "audio": null,
+          "visual": "dima806/deepfake_vs_real_image_detection + ml/checkpoints/signet_vit_modern"
+        },
+        "active_models": [
+          "dima806/deepfake_vs_real_image_detection",
+          "ml/checkpoints/signet_vit_modern"
+        ],
+        "model_warning": null,
+        "timeline_segments": [],
+        "frame_scores": [
+          {
+            "frame_index": 0,
+            "timestamp_sec": 0.0,
+            "spoof_score_bps": 6420,
+            "risk_score": 0.642,
+            "ela_score": 0.089,
+            "hf_artifact_score": 0.142
+          }
+        ],
+        "spectral_features": {},
+        "visual_features": {
+          "ela_residual_mean": 0.089,
+          "hf_artifact_score": 0.142,
+          "frames_analyzed": 1,
+          "temporal_consistency_score": null
+        }
+      },
+      "verdict": "SYNTHETIC_DEEPFAKE",
+      "verdict_detail": "AI_GENERATED_DISCLOSED",
+      "source_reason": "c2pa_disclosed_ai",
+      "verdict_rationale": "C2PA manifest transparently discloses AI-generated media (AI_GENERATED_DISCLOSED; AI spoof score 64.20%).",
+      "created_at": "2026-12-19T10:15:00Z"
+    }
+  },
+  {
+    "id": "case-stripped-ai",
+    "label": "Stripped AI (ViT Caught)",
+    "is_static_demo": true,
+    "analysis": {
+      "analysis_id": "demo-stripped-0003",
+      "media_hash": "0x2d9c69f2dc7a529180c9a38340f67a0c3e9a3e6cae422068bde28bb6d4320a4f",
+      "perceptual_hash": "4e9f0bcbcb4f0f1b",
+      "near_duplicate_match": null,
+      "report_hash": "0x91a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f80",
+      "filename": "recompressed_social_ai.jpg",
+      "media_type": "image",
+      "mime_type": "image/jpeg",
+      "file_size_bytes": 192440,
+      "c2pa": {
+        "has_c2pa": false,
+        "valid": false,
+        "c2pa_tampered": false,
+        "c2pa_declares_ai": false,
+        "signer": null,
+        "claim_generator": null,
+        "status_code": "c2pa.manifest.missing_or_stripped",
+        "errors": []
+      },
+      "container_metadata": {
+        "format_name": "JPEG",
+        "has_metadata": false,
+        "suspicious_flags": ["missing_exif_metadata"],
+        "details": {}
+      },
+      "ai_forensics": {
+        "ml_mode": "real",
+        "ai_spoof_score_bps": 5774,
+        "ai_confidence": 0.5774,
+        "audio_score_bps": null,
+        "visual_score_bps": 5774,
+        "model_versions": {
+          "audio": null,
+          "visual": "dima806/deepfake_vs_real_image_detection + ml/checkpoints/signet_vit_modern"
+        },
+        "active_models": [
+          "dima806/deepfake_vs_real_image_detection",
+          "ml/checkpoints/signet_vit_modern"
+        ],
+        "model_warning": null,
+        "timeline_segments": [],
+        "frame_scores": [
+          {
+            "frame_index": 0,
+            "timestamp_sec": 0.0,
+            "spoof_score_bps": 5774,
+            "risk_score": 0.5774,
+            "ela_score": 0.0363,
+            "hf_artifact_score": 0.1031
+          }
+        ],
+        "spectral_features": {},
+        "visual_features": {
+          "ela_residual_mean": 0.0363,
+          "hf_artifact_score": 0.1031,
+          "frames_analyzed": 1,
+          "temporal_consistency_score": null
+        }
+      },
+      "verdict": "SYNTHETIC_DEEPFAKE",
+      "verdict_detail": "UNDECLARED_SYNTHETIC_SUSPECTED",
+      "source_reason": "ai_detector_threshold",
+      "verdict_rationale": "AI forensics detected synthetic manipulation (spoof score 57.74% >= 50.00% threshold).",
+      "created_at": "2026-12-19T10:21:00Z"
+    }
+  },
+  {
+    "id": "case-tampered-one-byte",
+    "label": "1-Byte Tampered Copy",
+    "is_static_demo": true,
+    "analysis": {
+      "analysis_id": "demo-tampered-0004",
+      "media_hash": "0xf4e8c2a1b3d57902468ace13579bdf02468ace13579bdf02468ace13579bdf01",
+      "perceptual_hash": "f0e8c4c2a1b39570",
+      "near_duplicate_match": {
+        "analysis_id": "demo-verified-0001",
+        "filename": "field_interview_signed.jpg",
+        "media_hash": "0x3a91c4e82f70b5d19e4a2c8f6037b1d458a9e2c7f0134b6d8a2e5f9c1b4d7082",
+        "hamming_distance": 0,
+        "verdict": "VERIFIED_AUTHENTIC",
+        "sealed": true
+      },
+      "report_hash": "0x11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff",
+      "filename": "field_interview_tampered_1byte.jpg",
+      "media_type": "image",
+      "mime_type": "image/jpeg",
+      "file_size_bytes": 418240,
+      "c2pa": {
+        "has_c2pa": true,
+        "valid": false,
+        "c2pa_tampered": true,
+        "c2pa_declares_ai": false,
+        "signer": "Leica Camera AG (Verified)",
+        "claim_generator": "Leica Content Credentials v2.4",
+        "status_code": "assertion.dataHash.mismatch",
+        "errors": ["assertion.dataHash.mismatch"]
+      },
+      "container_metadata": {
+        "format_name": "JPEG",
+        "has_metadata": true,
+        "suspicious_flags": ["c2pa_integrity_failure"],
+        "details": { "byte_delta_bytes": 0, "flipped_bit": "last_payload_byte ^ 0x01" }
+      },
+      "ai_forensics": {
+        "ml_mode": "real",
+        "ai_spoof_score_bps": 1120,
+        "ai_confidence": 0.999,
+        "audio_score_bps": null,
+        "visual_score_bps": 1120,
+        "model_versions": {
+          "audio": null,
+          "visual": "dima806/deepfake_vs_real_image_detection + ml/checkpoints/signet_vit_modern"
+        },
+        "active_models": [
+          "dima806/deepfake_vs_real_image_detection",
+          "ml/checkpoints/signet_vit_modern"
+        ],
+        "model_warning": null,
+        "timeline_segments": [],
+        "frame_scores": [
+          {
+            "frame_index": 0,
+            "timestamp_sec": 0.0,
+            "spoof_score_bps": 1120,
+            "risk_score": 0.112,
+            "ela_score": 0.041,
+            "hf_artifact_score": 0.068
+          }
+        ],
+        "spectral_features": {},
+        "visual_features": {
+          "ela_residual_mean": 0.041,
+          "hf_artifact_score": 0.068,
+          "frames_analyzed": 1,
+          "temporal_consistency_score": null
+        }
+      },
+      "verdict": "TAMPERED",
+      "verdict_detail": "INTEGRITY_MISMATCH",
+      "source_reason": "c2pa_integrity_failure",
+      "verdict_rationale": "C2PA manifest is present but failed cryptographic integrity validation (assertion.dataHash.mismatch); AI spoof score is 11.20%.",
+      "created_at": "2026-12-19T10:30:00Z"
+    }
+  }
+]

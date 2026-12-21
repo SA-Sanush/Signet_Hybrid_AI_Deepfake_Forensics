@@ -17,10 +17,21 @@ _TOKEN_RE = re.compile(r"[a-z0-9_]+")
 
 _STATIC_KNOWLEDGE: list[dict[str, str]] = [
     {
-        "source_id": "kb-c2pa-ai",
-        "title": "C2PA v2.2–v2.4 AI-Generation Disclosures",
+        "source_id": "kb-c2pa-v25",
+        "title": "C2PA v2.5 (October 2026) Additions",
         "snippet": (
-            "Under C2PA v2.2–v2.4, manifests containing trainedAlgorithmicMedia, "
+            "C2PA v2.5 introduces optional post-quantum ML-DSA signatures (NIST FIPS 204), provenance support "
+            "for AI model weights (ONNX, SafeTensors), Apache Parquet datasets, append-only logs, subtitles "
+            "(TTML, WebVTT), RSS/Atom feeds, web archives (WARC), and MIDI files. It also adds trust-list "
+            "snapshot recording for reproducible historical verification and safer fetching of optional external "
+            "validation data."
+        ),
+    },
+    {
+        "source_id": "kb-c2pa-ai",
+        "title": "C2PA v2.2–v2.5 AI-Generation Disclosures",
+        "snippet": (
+            "Under C2PA v2.2–v2.5, manifests containing trainedAlgorithmicMedia, "
             "compositeWithTrainedAlgorithmicMedia, or a known generative claim generator "
             "(ChatGPT, OpenAI, DALL-E, Midjourney, Firefly, Gemini) represent disclosed AI media. "
             "Signet records verdict_detail='AI_GENERATED_DISCLOSED' (source_reason='c2pa_disclosed_ai') "
@@ -29,22 +40,23 @@ _STATIC_KNOWLEDGE: list[dict[str, str]] = [
     },
     {
         "source_id": "kb-c2pa-trust",
-        "title": "C2PA v2.2–v2.4 Trust List, Revocation & Timestamp Caveats",
+        "title": "C2PA v2.2–v2.5 Trust List, Revocation & Timestamp Caveats",
         "snippet": (
             "signingCredential.untrusted or signingCredential.ocsp.skipped means the local trust list lacks "
             "the signer's root CA certificate—not that bytes were altered. True integrity tampering occurs on "
             "assertion.dataHash.mismatch, claimSignature.mismatch, or corrupted JUMBF payloads. "
-            "Security limitations in C2PA v2.2–v2.4 include revoked-certificate edge cases when offline "
-            "and RFC 3161 timestamp replacement attacks if trust anchors are not strictly pinned."
+            "Ongoing security limitations from v2.2–v2.4 include revoked-certificate edge cases when offline "
+            "and RFC 3161 timestamp replacement attacks if trust anchors are not strictly pinned; v2.5 trust-list "
+            "snapshot recording mitigates post-hoc drift."
         ),
     },
     {
         "source_id": "kb-c2pa-limits",
-        "title": "C2PA v2.2–v2.4 Metadata Stripping, Exclusions & Soft Bindings",
+        "title": "C2PA v2.2–v2.5 Metadata Stripping, Exclusions & Soft Bindings",
         "snippet": (
             "Social-media platforms frequently strip C2PA JUMBF manifests during transcoding. "
             "C2PA hard-binding exclusion-range blind spots can also permit unhashed metadata/padding edits "
-            "if ranges are overly broad. C2PA v2.2–v2.4 soft-binding recovery (perceptual watermarks/fingerprints) "
+            "if ranges are overly broad. C2PA v2.2–v2.5 soft-binding recovery (perceptual watermarks/fingerprints) "
             "and Signet's 64-bit pHash (dHash / spectral fingerprint) help reconnect stripped or recompressed copies."
         ),
     },

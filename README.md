@@ -89,6 +89,11 @@ The 328 MB trained checkpoint (`ml/checkpoints/signet_vit_modern/model.safetenso
   ```bash
   SIGNET_ML_MODE=real backend/.venv/bin/python ml/eval_audio_real.py --dataset-dir /path/to/audio_holdout
   ```
+- **Ablation & Calibration Table:** Compare `C2PA only` vs. `AI only` vs. `Dual-ViT` vs. `Hybrid (C2PA + Dual-ViT)` with ECE on a labeled image folder:
+  ```bash
+  SIGNET_ML_MODE=real backend/.venv/bin/python ml/eval_ablation.py --dataset-dir /path/to/labeled_images
+  ```
+- **C2PA Spec Coverage:** RAG static knowledge reflects **C2PA v2.5 (October 2026)** including optional post-quantum `ML-DSA` signatures (NIST FIPS 204), AI model weights (`ONNX`/`SafeTensors`), `Apache Parquet`, trust-list snapshot recording, and v2.2–v2.4 audit caveats.
 
 ---
 

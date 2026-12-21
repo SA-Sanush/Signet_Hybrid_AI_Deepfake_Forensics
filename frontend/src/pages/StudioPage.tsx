@@ -27,6 +27,7 @@ import {
   getVaultDecryptUrl,
   sealAnalysis,
 } from "../lib/api";
+import staticCaseStudies from "../data/demo_case_studies.json";
 import type { AnalyzeResponse, SealResponse, VerdictType } from "../types/api";
 import { AudioInspector } from "../components/AudioInspector";
 import { ContextualHint } from "../components/ContextualHint";
@@ -90,6 +91,7 @@ export function StudioPage() {
   const [sealing, setSealing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
+  const [isStaticDemo, setIsStaticDemo] = useState(false);
   const [batchResults, setBatchResults] = useState<Array<{ file: File; analysis: AnalyzeResponse }>>([]);
   const [sealResult, setSealResult] = useState<SealResponse | null>(null);
   const [copiedHash, setCopiedHash] = useState(false);
@@ -116,6 +118,7 @@ export function StudioPage() {
   const handleFile = async (file: File) => {
     setError(null);
     setSealResult(null);
+    setIsStaticDemo(false);
     setSelectedFile(file);
     setAnalyzing(true);
     try {
@@ -440,7 +443,39 @@ export function StudioPage() {
               ))}
             </div>
           </div>
+
+          {/* Pre-computed Static Case Studies (always works offline on GitHub Pages) */}
+          <div className="mt-4 border-t border-stone/60 pt-4">
+            <p className="text-[11px] font-medium text-secondary">
+              Explore pre-computed case studies (works offline):
+            </p>
+            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+              {staticCaseStudies.map((cs) => (
+                <button
+                  key={cs.id}
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setSealResult(null);
+                    setSelectedFile(null);
+                    setIsStaticDemo(true);
+                    setAnalysis(cs.analysis as unknown as AnalyzeResponse);
+                  }}
+                  className="inline-flex min-h-[34px] items-center rounded-full bg-recessed px-3.5 py-1 text-xs font-medium text-ink ring-1 ring-stone/80 transition-all hover:bg-stone/40 hover:ring-bronze/40"
+                >
+                  {cs.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
+
+        {/* Static Demo Notice */}
+        {isStaticDemo && analysis && !analyzing && (
+          <div className="rounded-2xl border border-stone bg-canvas px-4 py-2.5 text-xs text-secondary">
+            Viewing pre-computed case study (live FastAPI backend offline).
+          </div>
+        )}
 
         {/* Error Alert */}
         {error && (

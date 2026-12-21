@@ -5,8 +5,8 @@
   "visual_model": "vit-ela-light-v1",
   "dataset_summary": "Synthetic demo sweep (24 genuine + synthetic-artifact audio/visual samples; rerun with --dataset-dir and SIGNET_ML_MODE=real for dissertation curves)",
   "summary": {
-    "best_codec": "wav-256",
-    "worst_codec": "jpeg-q50-50",
+    "best_codec": "WAV (Lossless)",
+    "worst_codec": "JPEG Q50",
     "mean_auroc": 0.875,
     "hybrid_tamper_catch_rate": 1.0
   },

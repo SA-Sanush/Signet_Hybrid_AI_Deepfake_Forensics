@@ -35,9 +35,39 @@ def test_gemini_model_env_override_and_c2pa_v22_knowledge():
     assert any("custom-gemini-model:generateContent" in u for u in captured_urls)
 
     combined = " ".join(c["title"] + " " + c["snippet"] for c in _STATIC_KNOWLEDGE)
-    assert "v2.2" in combined and "v2.4" in combined
+    assert "v2.2" in combined and "v2.5" in combined
+    assert "ML-DSA" in combined and "SafeTensors" in combined
     assert "RFC 3161" in combined
     assert "soft-binding" in combined.lower()
+
+
+def test_crypto_vault_standalone_production_key_guard(monkeypatch):
+    from app.services.crypto_vault import load_vault_key_from_env
+
+    monkeypatch.setenv("SIGNET_ENV", "prod")
+    monkeypatch.delenv("SIGNET_VAULT_KEY", raising=False)
+    monkeypatch.delenv("SIGNET_AES_KEY_HEX", raising=False)
+    monkeypatch.delenv("SIGNET_ALLOW_EPHEMERAL_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="Persistent SIGNET_VAULT_KEY"):
+        load_vault_key_from_env()
+
+    monkeypatch.setenv("SIGNET_VAULT_KEY", "cd" * 32)
+    assert load_vault_key_from_env() == bytes.fromhex("cd" * 32)
+
+
+def test_benchmark_codec_label_formatting():
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent.parent
+    sys.path.insert(0, str(root / "ml"))
+    from benchmark_codecs import format_codec_label
+
+    assert format_codec_label("wav", 256) == "WAV (Lossless)"
+    assert format_codec_label("png", 0) == "PNG (Lossless)"
+    assert format_codec_label("jpeg-q50", 50) == "JPEG Q50"
+    assert format_codec_label("mp3", 128) == "MP3 128k"
+    assert format_codec_label("opus", 24) == "Opus 24k"
 
 
 def test_aes_key_refuses_ephemeral_in_prod():

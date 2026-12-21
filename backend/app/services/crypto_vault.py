@@ -36,6 +36,29 @@ def compute_report_hash(report_payload: dict[str, Any]) -> str:
     return "0x" + hashlib.sha256(canonical).hexdigest()
 
 
+def load_vault_key_from_env() -> bytes:
+    """Load the 32-byte AES-256-GCM vault key directly from env with prod guard."""
+    raw_hex = (os.getenv("SIGNET_VAULT_KEY") or os.getenv("SIGNET_AES_KEY_HEX") or "").strip()
+    if raw_hex:
+        try:
+            key = bytes.fromhex(raw_hex)
+        except ValueError as exc:
+            raise ValueError("SIGNET_VAULT_KEY / SIGNET_AES_KEY_HEX must be valid hexadecimal") from exc
+        if len(key) != 32:
+            raise ValueError("SIGNET_VAULT_KEY / SIGNET_AES_KEY_HEX must decode to exactly 32 bytes (64 hex chars)")
+        return key
+
+    env = (os.getenv("SIGNET_ENV") or "dev").strip().lower()
+    allow_ephemeral = (os.getenv("SIGNET_ALLOW_EPHEMERAL_KEY") or "").strip().lower() in {"1", "true", "yes"}
+    if env in {"dev", "test"} or allow_ephemeral:
+        return os.urandom(32)
+
+    raise RuntimeError(
+        "Persistent SIGNET_VAULT_KEY (or SIGNET_AES_KEY_HEX) must be set when SIGNET_ENV != 'dev'. "
+        "Refusing to generate an ephemeral key in production."
+    )
+
+
 def _safe_vault_path(vault_dir: Path, blob_id: str) -> Path:
     """Validate blob_id is a strict UUID and resolve strictly inside vault_dir."""
     parsed = uuid.UUID(blob_id)
@@ -299,7 +322,7 @@ def extract_container_metadata(data: bytes, mime_type: str) -> ContainerMetadata
 def _dhash_pil(img: Image.Image) -> str:
     """Compute 64-bit difference perceptual hash (16 hex chars) for an image."""
     gray = img.convert("L").resize((9, 8), Image.Resampling.LANCZOS)
-    pixels = list(gray.getdata())
+    pixels = list(gray.get_flattened_data())
     bits = 0
     for row in range(8):
         offset = row * 9

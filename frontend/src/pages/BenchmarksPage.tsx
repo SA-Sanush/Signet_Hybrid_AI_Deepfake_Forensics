@@ -69,6 +69,19 @@ function EditorialTooltip({
   );
 }
 
+function formatCodecDisplay(raw: string): string {
+  const lower = raw.trim().toLowerCase();
+  if (lower.startsWith("wav")) return "WAV (Lossless)";
+  if (lower.startsWith("png")) return "PNG (Lossless)";
+  const jpegMatch = lower.match(/^jpeg-q(\d+)(?:-\d+)?$/);
+  if (jpegMatch) return `JPEG Q${jpegMatch[1]}`;
+  const mp3Match = lower.match(/^mp3-(\d+)$/);
+  if (mp3Match) return `MP3 ${mp3Match[1]}k`;
+  const opusMatch = lower.match(/^opus-(\d+)$/);
+  if (opusMatch) return `Opus ${opusMatch[1]}k`;
+  return raw;
+}
+
 export function BenchmarksPage() {
   const [data, setData] = useState<BenchmarkResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -210,9 +223,16 @@ export function BenchmarksPage() {
               {data.audio_model && <span>Audio: {data.audio_model}</span>}
               {data.visual_model && <span>Visual: {data.visual_model}</span>}
             </div>
-            {data.dataset_summary && (
-              <span className="text-[11px] text-secondary">{data.dataset_summary}</span>
-            )}
+            <div className="flex items-center text-[11px] text-secondary">
+              <span>{data.ml_mode === "light" ? "Synthetic demo sweep (24 samples)" : "External labeled dataset"}</span>
+              {data.dataset_summary && (
+                <ContextualHint
+                  align="right"
+                  title="Benchmark Provenance"
+                  whatItDoes={data.dataset_summary}
+                />
+              )}
+            </div>
           </div>
         )}
         <div className="bento-card col-span-6 p-6 lg:col-span-3">
@@ -220,11 +240,16 @@ export function BenchmarksPage() {
             <span>Mean ROC-AUC</span>
             <ContextualHint
               title="Mean ROC-AUC"
-              whatItDoes="Average area under the ROC curve across all 8 audio & visual compression levels (1.000 = perfect)."
+              whatItDoes="Average area under the ROC curve across all 8 audio & visual compression levels (100% / 1.000 = perfect ranking)."
             />
           </div>
-          <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums text-ink sm:text-4xl">
-            {data.summary.mean_auroc.toFixed(3)}
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-3xl font-semibold tracking-tight tabular-nums text-ink sm:text-4xl">
+              {(data.summary.mean_auroc * 100).toFixed(1)}%
+            </span>
+            <span className="font-mono text-xs tabular-nums text-secondary">
+              ({data.summary.mean_auroc.toFixed(3)})
+            </span>
           </div>
         </div>
         <div className="bento-card col-span-6 p-6 lg:col-span-3">
@@ -242,7 +267,7 @@ export function BenchmarksPage() {
         <div className="bento-card col-span-6 p-6 lg:col-span-4">
           <div className="text-xs font-medium text-secondary">Best / Worst Codec</div>
           <div className="mt-2 truncate font-mono text-lg font-semibold tabular-nums text-bronze sm:text-xl">
-            {data.summary.best_codec} / {data.summary.worst_codec}
+            {formatCodecDisplay(data.summary.best_codec)} / {formatCodecDisplay(data.summary.worst_codec)}
           </div>
         </div>
         <div className="bento-card col-span-6 p-6 lg:col-span-2">
@@ -262,6 +287,7 @@ export function BenchmarksPage() {
             subtitle: "Lossless WAV through low-bitrate Opus 24k",
             rows: audioRows,
             what: "Tests detector stability as audio is compressed from lossless WAV down to Opus 24 kbps.",
+            note: "Calibration note: ROC-AUC stays 100% when fake clips consistently rank above real clips, while fixed-0.5 F1 sits lower when the uncalibrated threshold admits false positives.",
           },
           {
             id: "visual",
@@ -269,6 +295,7 @@ export function BenchmarksPage() {
             subtitle: "Lossless PNG through heavy JPEG Q25",
             rows: visualRows,
             what: "Tests detector stability as images are compressed from PNG down to JPEG Q25.",
+            note: null as string | null,
           },
         ].map((panel) => (
           <div key={panel.title} className="bento-card p-6 sm:p-7">
@@ -359,6 +386,11 @@ export function BenchmarksPage() {
                 </AreaChart>
               </ResponsiveContainer>
             </div>
+            {panel.note && (
+              <p className="mt-3 border-t border-stone/60 pt-2.5 text-[11px] leading-relaxed text-secondary">
+                {panel.note}
+              </p>
+            )}
           </div>
         ))}
       </section>

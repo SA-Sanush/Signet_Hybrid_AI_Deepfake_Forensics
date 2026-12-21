@@ -27,14 +27,31 @@ export function isOfflineError(err: unknown): boolean {
   );
 }
 
+async function isBackendReachable(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE}/health`, { method: "GET" });
+    const ct = res.headers.get("content-type") ?? "";
+    return res.ok && ct.includes("application/json");
+  } catch {
+    return false;
+  }
+}
+
 async function handleResponse<T>(res: Response): Promise<T> {
   const contentType = res.headers.get("content-type") ?? "";
   if (contentType.includes("text/html")) {
     throw new Error(OFFLINE_BACKEND_MSG);
   }
   if (!res.ok) {
-    if ((res.status === 404 || res.status >= 500) && !API_BASE && !contentType.includes("application/json")) {
+    if (res.status === 404 && !API_BASE && !contentType.includes("application/json")) {
       throw new Error(OFFLINE_BACKEND_MSG);
+    }
+    if (res.status >= 500 && !contentType.includes("application/json")) {
+      const reachable = await isBackendReachable();
+      if (!reachable) {
+        throw new Error(OFFLINE_BACKEND_MSG);
+      }
+      throw new Error(`Server error (${res.status}): backend responded with non-JSON error.`);
     }
     let detail = `Request failed (${res.status})`;
     try {

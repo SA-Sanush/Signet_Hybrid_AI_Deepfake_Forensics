@@ -346,6 +346,25 @@ def _generate_charts(results: list[dict[str, Any]], tamper_suite: dict[str, Any]
     ]
 
 
+def format_codec_label(codec: str, bitrate_kbps: int) -> str:
+    """Format codec identifiers cleanly without duplicated quality suffixes."""
+    c = codec.strip().lower()
+    if c == "wav":
+        return "WAV (Lossless)"
+    if c == "png":
+        return "PNG (Lossless)"
+    if c.startswith("jpeg-q"):
+        q = c.removeprefix("jpeg-q")
+        return f"JPEG Q{q}"
+    if c == "jpeg":
+        return f"JPEG Q{bitrate_kbps}"
+    if c == "mp3":
+        return f"MP3 {bitrate_kbps}k"
+    if c == "opus":
+        return f"Opus {bitrate_kbps}k"
+    return f"{codec.upper()} ({bitrate_kbps})"
+
+
 def run_benchmark(dataset_dir: Path | None, generate_demo: bool) -> dict[str, Any]:
     settings = get_settings()
     ml_mode = settings.signet_ml_mode
@@ -480,8 +499,8 @@ def run_benchmark(dataset_dir: Path | None, generate_demo: bool) -> dict[str, An
             else f"Synthetic demo sweep ({tamper_suite['total_genuine_tested']} genuine samples tested)"
         ),
         "summary": {
-            "best_codec": f"{best_row['codec']}-{best_row['bitrate_kbps']}",
-            "worst_codec": f"{worst_row['codec']}-{worst_row['bitrate_kbps']}",
+            "best_codec": format_codec_label(str(best_row["codec"]), int(best_row["bitrate_kbps"])),
+            "worst_codec": format_codec_label(str(worst_row["codec"]), int(worst_row["bitrate_kbps"])),
             "mean_auroc": round(float(np.mean([r["roc_auc"] for r in results])), 4),
             "hybrid_tamper_catch_rate": tamper_suite["signet_hybrid_tamper_catch_rate"],
         },
