@@ -28,6 +28,9 @@ def run_ml_forensics(
             ml_mode=ml_mode,
             model_name=cfg.signet_visual_model,
             general_ai_model_name=cfg.signet_general_ai_visual_model,
+            primary_weight=cfg.signet_dima_weight,
+            secondary_weight=cfg.signet_modern_weight,
+            modern_temp=cfg.signet_modern_temp,
         )
     elif media_type == "video":
         visual_res = analyze_visual(
@@ -36,6 +39,9 @@ def run_ml_forensics(
             ml_mode=ml_mode,
             model_name=cfg.signet_visual_model,
             general_ai_model_name=cfg.signet_general_ai_visual_model,
+            primary_weight=cfg.signet_dima_weight,
+            secondary_weight=cfg.signet_modern_weight,
+            modern_temp=cfg.signet_modern_temp,
         )
         try:
             audio_res = analyze_audio(data, ml_mode=ml_mode, model_name=cfg.signet_audio_model)
@@ -44,10 +50,16 @@ def run_ml_forensics(
             audio_res = None
 
     scores = []
+    active_models: list[str] = []
+    model_warning: str | None = None
     if audio_res is not None:
         scores.append(audio_res["ai_spoof_score_bps"])
+        if audio_res.get("model_version"):
+            active_models.append(str(audio_res["model_version"]))
     if visual_res is not None:
         scores.append(visual_res["ai_spoof_score_bps"])
+        active_models.extend(visual_res.get("active_models") or [])
+        model_warning = visual_res.get("model_warning")
 
     combined_bps = int(round(sum(scores) / len(scores))) if scores else 0
     spoof_prob = combined_bps / 10000.0
@@ -63,6 +75,8 @@ def run_ml_forensics(
             "audio": audio_res["model_version"] if audio_res else None,
             "visual": visual_res["model_version"] if visual_res else None,
         },
+        active_models=active_models,
+        model_warning=model_warning,
         timeline_segments=audio_res["timeline_segments"] if audio_res else [],
         frame_scores=visual_res["frame_scores"] if visual_res else [],
         spectral_features=audio_res["spectral_features"] if audio_res else {},

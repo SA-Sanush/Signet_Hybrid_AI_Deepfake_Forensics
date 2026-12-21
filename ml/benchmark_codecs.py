@@ -468,6 +468,17 @@ def run_benchmark(dataset_dir: Path | None, generate_demo: bool) -> dict[str, An
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "ml_mode": ml_mode,
+        "audio_model": settings.signet_audio_model if ml_mode == "real" else "wav2vec2-dsp-light-v1",
+        "visual_model": (
+            f"{settings.signet_visual_model} + {settings.signet_general_ai_visual_model}"
+            if ml_mode == "real"
+            else "vit-ela-light-v1"
+        ),
+        "dataset_summary": (
+            f"External dataset ({dataset_dir})"
+            if dataset_dir is not None
+            else f"Synthetic demo sweep ({tamper_suite['total_genuine_tested']} genuine samples tested)"
+        ),
         "summary": {
             "best_codec": f"{best_row['codec']}-{best_row['bitrate_kbps']}",
             "worst_codec": f"{worst_row['codec']}-{worst_row['bitrate_kbps']}",

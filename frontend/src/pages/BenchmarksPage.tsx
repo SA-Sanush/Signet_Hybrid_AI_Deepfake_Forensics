@@ -187,6 +187,20 @@ export function BenchmarksPage() {
 
       {/* 4-Tile Asymmetric KPI Bento Strip */}
       <section className="grid grid-cols-12 gap-5">
+        {(data.dataset_summary || data.audio_model || data.visual_model) && (
+          <div className="bento-card col-span-12 flex flex-wrap items-center justify-between gap-3 px-6 py-4 text-xs">
+            <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-secondary">
+              <span className="rounded-full bg-recessed px-2.5 py-0.5 font-semibold text-ink">
+                MODE: {data.ml_mode.toUpperCase()}
+              </span>
+              {data.audio_model && <span>Audio: {data.audio_model}</span>}
+              {data.visual_model && <span>Visual: {data.visual_model}</span>}
+            </div>
+            {data.dataset_summary && (
+              <span className="text-[11px] text-secondary">{data.dataset_summary}</span>
+            )}
+          </div>
+        )}
         <div className="bento-card col-span-6 p-6 lg:col-span-3">
           <div className="flex items-center text-xs font-medium text-secondary">
             <span>Mean ROC-AUC</span>

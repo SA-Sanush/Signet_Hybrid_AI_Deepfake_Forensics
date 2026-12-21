@@ -5,6 +5,7 @@ import os
 import re
 import tempfile
 from functools import lru_cache
+from pathlib import Path
 from typing import Any, Literal
 
 import cv2
@@ -100,22 +101,60 @@ def _score_single_model(img: Image.Image, model_name: str) -> float:
     return extract_spoof_probability(probs, getattr(model.config, "id2label", None))
 
 
+def _apply_temperature(prob: float, temperature: float) -> float:
+    """Apply optional temperature scaling in logit space (temperature > 1 softens overconfident scores)."""
+    if temperature <= 0.0 or abs(temperature - 1.0) < 1e-6:
+        return float(np.clip(prob, 0.0, 1.0))
+    eps = 1e-6
+    p = float(np.clip(prob, eps, 1.0 - eps))
+    logit = float(np.log(p / (1.0 - p)))
+    scaled = 1.0 / (1.0 + float(np.exp(-logit / temperature)))
+    return round(float(np.clip(scaled, 0.0, 1.0)), 4)
+
+
+def _is_missing_local_checkpoint(model_ref: str | None) -> bool:
+    if not model_ref:
+        return False
+    p = Path(model_ref)
+    if model_ref.startswith("/") or model_ref.startswith("./") or model_ref.startswith("../"):
+        return not (p.is_dir() and (p / "model.safetensors").exists())
+    return False
+
+
 def _real_score_image(
     img: Image.Image,
     model_name: str,
     general_ai_model_name: str | None = None,
-) -> float:
-    """Run dual visual check with consensus weighting to prevent single-model false positives."""
+    primary_weight: float = 0.5,
+    secondary_weight: float = 0.5,
+    modern_temp: float = 1.0,
+) -> tuple[float, list[str], str | None]:
+    """Run dual visual check with configurable weights, temperature scaling, and graceful missing-checkpoint fallback."""
     primary = _score_single_model(img, model_name)
+    active = [model_name]
+    warning: str | None = None
+
     if general_ai_model_name and general_ai_model_name != model_name:
+        if _is_missing_local_checkpoint(general_ai_model_name):
+            warning = (
+                f"Local checkpoint '{general_ai_model_name}' not found; "
+                f"running primary model '{model_name}' only."
+            )
+            logger.warning(warning)
+            return round(primary, 4), active, warning
         try:
-            secondary = _score_single_model(img, general_ai_model_name)
+            raw_secondary = _score_single_model(img, general_ai_model_name)
+            secondary = _apply_temperature(raw_secondary, modern_temp)
+            active.append(general_ai_model_name)
             if primary >= 0.65 and secondary >= 0.65:
-                return round(max(primary, secondary), 4)
-            return round(0.5 * primary + 0.5 * secondary, 4)
+                return round(max(primary, secondary), 4), active, None
+            w_sum = max(primary_weight + secondary_weight, 1e-6)
+            blended = (primary_weight * primary + secondary_weight * secondary) / w_sum
+            return round(float(np.clip(blended, 0.0, 1.0)), 4), active, None
         except Exception as exc:
-            logger.warning("General AI visual model %s failed: %s", general_ai_model_name, exc)
-    return round(primary, 4)
+            warning = f"General AI visual model '{general_ai_model_name}' failed ({exc}); fell back to '{model_name}'."
+            logger.warning(warning)
+    return round(primary, 4), active, warning
 
 
 def _extract_image_frames(data: bytes) -> list[tuple[int, float, Image.Image]]:
@@ -229,7 +268,10 @@ def analyze_visual(
     media_type: Literal["image", "video"],
     ml_mode: Literal["light", "real"] = "light",
     model_name: str = "dima806/deepfake_vs_real_image_detection",
-    general_ai_model_name: str | None = "Ateeqq/ai-vs-human-image-detector",
+    general_ai_model_name: str | None = "Organika/sdxl-detector",
+    primary_weight: float = 0.5,
+    secondary_weight: float = 0.5,
+    modern_temp: float = 1.0,
 ) -> dict[str, Any]:
     """Analyze image or video key-frames with ELA + high-frequency residuals or dual ViT."""
     raw_frames = _extract_image_frames(data) if media_type == "image" else _extract_video_keyframes(data)
@@ -238,11 +280,22 @@ def analyze_visual(
     risks: list[float] = []
     ela_vals: list[float] = []
     hf_vals: list[float] = []
+    active_models: list[str] = ["vit-ela-light-v1"] if ml_mode != "real" else []
+    model_warning: str | None = None
 
     for frame_idx, ts_sec, img in raw_frames:
         ela_score, hf_score = _compute_ela_and_hf(img)
         if ml_mode == "real":
-            risk = _real_score_image(img, model_name, general_ai_model_name)
+            risk, active_models, warn = _real_score_image(
+                img,
+                model_name,
+                general_ai_model_name,
+                primary_weight=primary_weight,
+                secondary_weight=secondary_weight,
+                modern_temp=modern_temp,
+            )
+            if warn:
+                model_warning = warn
         else:
             risk = round(float(np.clip(0.55 * ela_score + 0.45 * hf_score, 0.04, 0.95)), 4)
 
@@ -263,11 +316,7 @@ def analyze_visual(
     overall_score = round(float(np.mean(risks)), 4) if risks else 0.0
     saliency_b64 = _generate_saliency_heatmap_b64(raw_frames[0][2]) if raw_frames else None
     temporal_score = _compute_temporal_consistency(raw_frames, risks) if media_type == "video" else None
-    model_desc = (
-        f"{model_name} + {general_ai_model_name}"
-        if (ml_mode == "real" and general_ai_model_name and general_ai_model_name != model_name)
-        else (model_name if ml_mode == "real" else "vit-ela-light-v1")
-    )
+    model_desc = " + ".join(active_models) if active_models else "vit-ela-light-v1"
     return {
         "overall_spoof_score": overall_score,
         "ai_spoof_score_bps": int(round(overall_score * 10000)),
@@ -280,4 +329,6 @@ def analyze_visual(
             "saliency_heatmap_b64": saliency_b64,
         },
         "model_version": model_desc,
+        "active_models": active_models,
+        "model_warning": model_warning,
     }

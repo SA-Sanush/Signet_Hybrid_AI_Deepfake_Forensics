@@ -54,6 +54,8 @@ class AIForensicsInfo(BaseModel):
     audio_score_bps: int | None = Field(default=None, ge=0, le=10000)
     visual_score_bps: int | None = Field(default=None, ge=0, le=10000)
     model_versions: dict[str, str | None] = Field(default_factory=dict)
+    active_models: list[str] = Field(default_factory=list)
+    model_warning: str | None = None
     timeline_segments: list[SegmentScore] = Field(default_factory=list)
     frame_scores: list[FrameScore] = Field(default_factory=list)
     spectral_features: dict[str, Any] = Field(default_factory=dict)
@@ -83,6 +85,8 @@ class AnalyzeResponse(BaseModel):
     container_metadata: ContainerMetadata
     ai_forensics: AIForensicsInfo
     verdict: VerdictEnum
+    verdict_detail: str | None = None
+    source_reason: str | None = None
     verdict_rationale: str
     created_at: datetime
 
@@ -205,6 +209,9 @@ class BenchmarkChartAsset(BaseModel):
 class BenchmarkResponse(BaseModel):
     generated_at: str
     ml_mode: str
+    audio_model: str | None = None
+    visual_model: str | None = None
+    dataset_summary: str | None = None
     summary: dict[str, Any]
     tamper_suite: dict[str, Any]
     results: list[BenchmarkRow]

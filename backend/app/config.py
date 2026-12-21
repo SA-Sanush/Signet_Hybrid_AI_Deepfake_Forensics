@@ -1,3 +1,4 @@
+import logging
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -5,6 +6,7 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+logger = logging.getLogger(__name__)
 _EPHEMERAL_DEV_AES_KEY: bytes | None = None
 
 
@@ -17,6 +19,8 @@ class Settings(BaseSettings):
 
     signet_env: str = "dev"
     signet_aes_key_hex: str = ""
+    signet_vault_key: str = ""
+    signet_allow_ephemeral_key: bool = False
     signet_rpc_url: str = "http://127.0.0.1:8545"
     signet_private_key: str = ""
     signet_contract_address: str = ""
@@ -28,10 +32,16 @@ class Settings(BaseSettings):
         if (Path(__file__).resolve().parent.parent.parent / "ml" / "checkpoints" / "signet_vit_modern" / "model.safetensors").exists()
         else "Organika/sdxl-detector"
     )
+    signet_dima_weight: float = 0.5
+    signet_modern_weight: float = 0.5
+    signet_ai_threshold: float = 0.5
+    signet_modern_temp: float = 1.0
     signet_database_url: str = "sqlite:///./signet.db"
     signet_max_upload_bytes: int = 25 * 1024 * 1024  # 25 MB
     signet_api_key: str = ""
+    signet_require_auth: bool = False
     gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     signet_vault_dir: Path = Path(__file__).resolve().parent.parent / "vault_storage"
     signet_contract_artifact_path: Path = (
@@ -40,22 +50,32 @@ class Settings(BaseSettings):
 
     def get_aes_key(self) -> bytes:
         global _EPHEMERAL_DEV_AES_KEY
-        raw_hex = self.signet_aes_key_hex.strip()
+        raw_hex = (self.signet_vault_key or self.signet_aes_key_hex).strip()
         if raw_hex:
             try:
                 key = bytes.fromhex(raw_hex)
             except ValueError as exc:
-                raise ValueError("SIGNET_AES_KEY_HEX must be valid hexadecimal") from exc
+                raise ValueError("SIGNET_VAULT_KEY / SIGNET_AES_KEY_HEX must be valid hexadecimal") from exc
             if len(key) != 32:
-                raise ValueError("SIGNET_AES_KEY_HEX must decode to exactly 32 bytes (64 hex chars)")
+                raise ValueError("SIGNET_VAULT_KEY / SIGNET_AES_KEY_HEX must decode to exactly 32 bytes (64 hex chars)")
             return key
 
-        if self.signet_env.lower() == "dev":
+        env = self.signet_env.lower()
+        if env in {"dev", "test"} or self.signet_allow_ephemeral_key:
             if _EPHEMERAL_DEV_AES_KEY is None:
+                logger.warning(
+                    "No persistent SIGNET_VAULT_KEY / SIGNET_AES_KEY_HEX set; "
+                    "generating an ephemeral in-memory AES-256-GCM key for %s mode. "
+                    "Previously encrypted .enc vault blobs will NOT be decryptable after restart.",
+                    self.signet_env,
+                )
                 _EPHEMERAL_DEV_AES_KEY = os.urandom(32)
             return _EPHEMERAL_DEV_AES_KEY
 
-        raise RuntimeError("SIGNET_AES_KEY_HEX must be set when SIGNET_ENV != 'dev'")
+        raise RuntimeError(
+            "Persistent SIGNET_VAULT_KEY (or SIGNET_AES_KEY_HEX) must be set when SIGNET_ENV != 'dev'. "
+            "Refusing to generate an ephemeral key in production."
+        )
 
 
 @lru_cache

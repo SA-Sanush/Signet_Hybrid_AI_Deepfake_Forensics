@@ -469,11 +469,20 @@ export function StudioPage() {
               <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <VerdictBadge verdict={analysis.verdict} size="lg" />
+                    <VerdictBadge
+                      verdict={analysis.verdict}
+                      verdictDetail={analysis.verdict_detail}
+                      size="lg"
+                    />
                     <span className="rounded-full bg-recessed px-3 py-1 font-mono text-[11px] font-medium text-secondary">
                       MODE: {analysis.ai_forensics.ml_mode.toUpperCase()}
                     </span>
                   </div>
+                  {analysis.ai_forensics.model_warning && (
+                    <div className="rounded-xl bg-caution-bg px-3 py-1.5 text-xs text-caution-text">
+                      {analysis.ai_forensics.model_warning}
+                    </div>
+                  )}
                   <h3 className="type-body1 font-semibold text-ink">
                     {getFriendlyVerdictHeadline(analysis.verdict, Boolean(sealResult))}
                   </h3>

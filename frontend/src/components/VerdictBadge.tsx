@@ -3,6 +3,7 @@ import type { VerdictType } from "../types/api";
 
 interface VerdictBadgeProps {
   verdict: VerdictType | string;
+  verdictDetail?: string | null;
   tamperAlert?: boolean;
   size?: "sm" | "lg";
 }
@@ -26,6 +27,11 @@ const VERDICT_CONFIG: Record<
     classes: "bg-tamper-bg text-tamper-text",
     Icon: ShieldAlert,
   },
+  AI_GENERATED_DISCLOSED: {
+    label: "AI-GENERATED (DISCLOSED)",
+    classes: "bg-slate/12 text-slate",
+    Icon: HelpCircle,
+  },
   SYNTHETIC_DEEPFAKE: {
     label: "SYNTHETIC / DEEPFAKE",
     classes: "bg-synthetic-bg text-synthetic-text",
@@ -38,8 +44,17 @@ const VERDICT_CONFIG: Record<
   },
 };
 
-export function VerdictBadge({ verdict, tamperAlert, size = "sm" }: VerdictBadgeProps) {
-  const key = tamperAlert ? "TAMPERED_ONE_BYTE" : verdict;
+export function VerdictBadge({
+  verdict,
+  verdictDetail,
+  tamperAlert,
+  size = "sm",
+}: VerdictBadgeProps) {
+  const key = tamperAlert
+    ? "TAMPERED_ONE_BYTE"
+    : verdictDetail === "AI_GENERATED_DISCLOSED"
+      ? "AI_GENERATED_DISCLOSED"
+      : verdict;
   const cfg = VERDICT_CONFIG[key] ?? {
     label: verdict,
     classes: "bg-recessed text-ink",

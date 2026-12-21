@@ -1,5 +1,6 @@
 import json
 import re
+import secrets
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -51,7 +52,7 @@ from app.services.crypto_vault import (
 )
 from app.services.ml_client import run_ml_forensics
 from app.services.rag_engine import query_forensic_rag
-from app.services.verdict_engine import compute_confidence, compute_verdict
+from app.services.verdict_engine import compute_confidence, compute_verdict, compute_verdict_details
 
 ALLOWED_EXTENSIONS: dict[str, Literal["audio", "video", "image"]] = {
     ".wav": "audio",
@@ -219,7 +220,11 @@ async def analyze_media(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         ) from exc
-    verdict, rationale = compute_verdict(c2pa_info, ai_info.ai_spoof_score_bps)
+    threshold_bps = int(round(settings.signet_ai_threshold * 10000))
+    verdict, rationale = compute_verdict(c2pa_info, ai_info.ai_spoof_score_bps, threshold_bps=threshold_bps)
+    verdict_detail, source_reason = compute_verdict_details(
+        c2pa_info, ai_info.ai_spoof_score_bps, threshold_bps=threshold_bps
+    )
     ai_info.ai_confidence = compute_confidence(verdict, c2pa_info, ai_info.ai_spoof_score_bps)
 
     report_payload = {
@@ -228,6 +233,8 @@ async def analyze_media(
         "c2pa": c2pa_info.model_dump(),
         "ai_forensics": ai_info.model_dump(),
         "verdict": verdict.value,
+        "verdict_detail": verdict_detail,
+        "source_reason": source_reason,
     }
     report_hash = compute_report_hash(report_payload)
 
@@ -276,6 +283,8 @@ async def analyze_media(
         container_metadata=container_meta,
         ai_forensics=ai_info,
         verdict=verdict,
+        verdict_detail=verdict_detail,
+        source_reason=source_reason,
         verdict_rationale=rationale,
         created_at=now,
     )
@@ -528,11 +537,22 @@ def _require_api_key(
     x_signet_api_key: str | None = Header(default=None),
     settings: Settings = Depends(get_settings),
 ) -> None:
+    """Enforce X-Signet-Api-Key when configured, or fail closed when SIGNET_REQUIRE_AUTH=true or in production."""
     configured = settings.signet_api_key.strip()
-    if configured and x_signet_api_key != configured:
+    must_enforce = settings.signet_require_auth or settings.signet_env.lower() not in {"dev", "test"}
+
+    if configured:
+        if not x_signet_api_key or not secrets.compare_digest(x_signet_api_key, configured):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or missing X-Signet-Api-Key header.",
+            )
+        return
+
+    if must_enforce:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or missing X-Signet-Api-Key header.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Server auth is required (SIGNET_REQUIRE_AUTH=true or prod mode), but SIGNET_API_KEY is not configured.",
         )
 
 
@@ -544,6 +564,12 @@ def revoke_sealed_media(
     db: Session = Depends(get_db),
     chain: ChainClient = Depends(get_chain_client),
 ) -> RevokeResponse:
+    """Revoke a sealed record on SignetRegistry.sol.
+
+    Security note: When the backend relays sealMedia() through a single server wallet,
+    that server wallet is the on-chain submitter. Application-level auth via
+    SIGNET_API_KEY / SIGNET_REQUIRE_AUTH=true is mandatory to prevent unauthorized revocations.
+    """
     if not _HASH_RE.match(media_hash):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

@@ -46,6 +46,8 @@ export interface AIForensicsInfo {
   audio_score_bps: number | null;
   visual_score_bps: number | null;
   model_versions: Record<string, string | null>;
+  active_models?: string[];
+  model_warning?: string | null;
   timeline_segments: SegmentScore[];
   frame_scores: FrameScore[];
   spectral_features: Record<string, number>;
@@ -75,6 +77,8 @@ export interface AnalyzeResponse {
   container_metadata: ContainerMetadata;
   ai_forensics: AIForensicsInfo;
   verdict: VerdictType;
+  verdict_detail?: string | null;
+  source_reason?: string | null;
   verdict_rationale: string;
   created_at: string;
 }
@@ -156,6 +160,9 @@ export interface BenchmarkRow {
 export interface BenchmarkResponse {
   generated_at: string;
   ml_mode: string;
+  audio_model?: string | null;
+  visual_model?: string | null;
+  dataset_summary?: string | null;
   summary: {
     best_codec: string;
     worst_codec: string;

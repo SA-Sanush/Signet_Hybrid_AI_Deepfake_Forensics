@@ -69,12 +69,35 @@ npm run dev
 4. Point `backend/.env` `SIGNET_RPC_URL` to your Sepolia RPC URL and `SIGNET_PRIVATE_KEY` to your testnet signer.
 
 ## Switching to Real PyTorch Models (`SIGNET_ML_MODE=real`)
-On Linux with Python 3.15 (CPU wheels are served from the PyTorch CPU index; `torchvision` is omitted):
+On Linux with Python 3.12/3.13/3.15 (CPU wheels are served from the PyTorch CPU index; `torchvision` is omitted):
 ```bash
 backend/.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
 backend/.venv/bin/pip install transformers
 SIGNET_ML_MODE=real backend/.venv/bin/uvicorn app.main:app --port 8000
 ```
+
+### Missing `ml/checkpoints/signet_vit_modern/model.safetensors` Setup
+The 328 MB trained checkpoint (`ml/checkpoints/signet_vit_modern/model.safetensors`) is gitignored.
+- **Fallback Behavior:** If absent, Signet automatically falls back to `dima806/deepfake_vs_real_image_detection` (or `Organika/sdxl-detector`) and surfaces a `model_warning` / `active_models` field in the API & Studio UI.
+- **Retraining:** Run `ml/Signet_ViT_Colab_Trainer.ipynb` on a Google Colab T4 GPU (or `ml/train_vit_ai_detector.py` locally) and extract the checkpoint to `ml/checkpoints/signet_vit_modern/`.
+- **Ensemble Calibration:** Override weights/threshold/temperature with `SIGNET_DIMA_WEIGHT`, `SIGNET_MODERN_WEIGHT`, `SIGNET_AI_THRESHOLD`, and `SIGNET_MODERN_TEMP`.
+
+### Dataset Distinction
+- **`Celeb-DF` / `FaceForensics++`:** Used for **facial deepfake evaluation** (`ml/eval_vit_frames.py`).
+- **`Defactify_Image_Dataset`:** Used for **modern text-to-image generator fine-tuning** (Midjourney v6, SD3, SDXL, DALL-E 3 vs. MS COCO real). Check dataset licensing terms before redistributing derived weights or samples.
+- **Audio Real-Mode Evaluation:** Evaluate Wav2Vec 2.0 on a labeled holdout set with:
+  ```bash
+  SIGNET_ML_MODE=real backend/.venv/bin/python ml/eval_audio_real.py --dataset-dir /path/to/audio_holdout
+  ```
+
+---
+
+## Known Limitations & Security Notes
+1. **Single-Wallet Server Relay vs. MetaMask Ownership:** When the backend relays `sealMedia()` using a single server wallet (`SIGNET_PRIVATE_KEY`), that server wallet is the on-chain `submitter`. Set `SIGNET_API_KEY` and `SIGNET_REQUIRE_AUTH=true` in production so `/api/v1/revoke`, `/api/v1/vault/{id}/decrypt`, and `DELETE /api/v1/history` cannot be called unauthenticated.
+2. **AES-256-GCM Master Key Persistence:** Always set a persistent 64-char hex `SIGNET_VAULT_KEY` (or `SIGNET_AES_KEY_HEX`) in production. Ephemeral dev keys are only allowed when `SIGNET_ENV=dev|test` (or `SIGNET_ALLOW_EPHEMERAL_KEY=true`) and log a warning because old `.enc` blobs cannot be decrypted after a restart.
+3. **Perceptual Hashing (`dHash`) Limits:** 64-bit `dHash` detects recompression/resizing well, but is sensitive to heavy cropping, aspect-ratio changes, and mirroring.
+4. **MS COCO Domain Shift:** The initial 2,000-image `Defactify_Image_Dataset` fine-tune used MS COCO for the real class, which can push unedited smartphone selfies or clean graphics higher than expected. Expand `dataset/real/` with modern smartphone photos, screenshots, and unedited PNGs when retraining.
+5. **Static GitHub Pages Frontend:** GitHub Pages hosts only the static React frontend; live AI inference, AES-256 vault, RAG (`GEMINI_API_KEY` + `GEMINI_MODEL=gemini-3.5-flash-lite`), and blockchain sealing require running `backend/` + Hardhat/Sepolia separately (e.g., via `docker compose up`).
 
 ---
 

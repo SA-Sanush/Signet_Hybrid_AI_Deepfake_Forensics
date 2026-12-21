@@ -24,12 +24,37 @@ def compute_confidence(verdict: VerdictEnum, c2pa: C2PAInfo, ai_spoof_score_bps:
     return round(min(ai_certainty, 0.92), 4)
 
 
-def compute_verdict(c2pa: C2PAInfo, ai_spoof_score_bps: int) -> tuple[VerdictEnum, str]:
+def compute_verdict_details(
+    c2pa: C2PAInfo,
+    ai_spoof_score_bps: int,
+    threshold_bps: int = SPOOF_THRESHOLD_BPS,
+) -> tuple[str | None, str]:
+    """
+    Return (verdict_detail, source_reason) distinguishing transparently disclosed AI
+    (C2PA trainedAlgorithmicMedia) from undeclared synthetic manipulation.
+    """
+    if c2pa.has_c2pa and (c2pa.c2pa_tampered or not c2pa.valid):
+        return ("INTEGRITY_MISMATCH", "c2pa_integrity_failure")
+    if c2pa.c2pa_declares_ai:
+        return ("AI_GENERATED_DISCLOSED", "c2pa_disclosed_ai")
+    if ai_spoof_score_bps >= threshold_bps:
+        return ("UNDECLARED_SYNTHETIC_SUSPECTED", "ai_detector_threshold")
+    if c2pa.has_c2pa and c2pa.valid:
+        return ("AUTHENTIC_PROVENANCE_VERIFIED", "c2pa_verified")
+    return ("UNVERIFIED_MISSING_PROVENANCE", "no_c2pa_manifest")
+
+
+def compute_verdict(
+    c2pa: C2PAInfo,
+    ai_spoof_score_bps: int,
+    threshold_bps: int = SPOOF_THRESHOLD_BPS,
+) -> tuple[VerdictEnum, str]:
     """
     Signet Dual-Layer Decision Matrix combining cryptographic C2PA provenance
     with multimodal AI deepfake forensics.
     """
     pct = ai_spoof_score_bps / 100.0
+    threshold_pct = threshold_bps / 100.0
 
     if c2pa.has_c2pa and (c2pa.c2pa_tampered or not c2pa.valid):
         return (
@@ -41,13 +66,13 @@ def compute_verdict(c2pa: C2PAInfo, ai_spoof_score_bps: int) -> tuple[VerdictEnu
     if c2pa.c2pa_declares_ai:
         return (
             VerdictEnum.SYNTHETIC_DEEPFAKE,
-            f"C2PA manifest explicitly declares AI-generated media (AI spoof score {pct:.2f}%).",
+            f"C2PA manifest transparently discloses AI-generated media (AI_GENERATED_DISCLOSED; AI spoof score {pct:.2f}%).",
         )
 
-    if ai_spoof_score_bps >= SPOOF_THRESHOLD_BPS:
+    if ai_spoof_score_bps >= threshold_bps:
         return (
             VerdictEnum.SYNTHETIC_DEEPFAKE,
-            f"AI forensics detected synthetic manipulation (spoof score {pct:.2f}% >= 50.00% threshold).",
+            f"AI forensics detected synthetic manipulation (spoof score {pct:.2f}% >= {threshold_pct:.2f}% threshold).",
         )
 
     if c2pa.has_c2pa and c2pa.valid:

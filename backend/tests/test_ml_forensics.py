@@ -162,7 +162,7 @@ def test_c2pa_trained_algorithmic_media_verdict_routing():
     )
     verdict, rationale = compute_verdict(c2pa_info, ai_spoof_score_bps=500)
     assert verdict == VerdictEnum.SYNTHETIC_DEEPFAKE
-    assert "C2PA manifest explicitly declares AI-generated media" in rationale
+    assert "AI_GENERATED_DISCLOSED" in rationale
 
 
 def test_confidence_scales_monotonically_away_from_half():

@@ -18,20 +18,34 @@ _TOKEN_RE = re.compile(r"[a-z0-9_]+")
 _STATIC_KNOWLEDGE: list[dict[str, str]] = [
     {
         "source_id": "kb-c2pa-ai",
-        "title": "C2PA 2.1 AI-Generation Assertions",
+        "title": "C2PA v2.2–v2.4 AI-Generation Disclosures",
         "snippet": (
-            "When a C2PA manifest contains trainedAlgorithmicMedia, compositeWithTrainedAlgorithmicMedia, "
-            "or a known generative claim generator (ChatGPT, OpenAI, DALL-E, Midjourney, Firefly, Gemini), "
-            "Signet classifies the file as SYNTHETIC_DEEPFAKE even if the cryptographic signature is valid."
+            "Under C2PA v2.2–v2.4, manifests containing trainedAlgorithmicMedia, "
+            "compositeWithTrainedAlgorithmicMedia, or a known generative claim generator "
+            "(ChatGPT, OpenAI, DALL-E, Midjourney, Firefly, Gemini) represent disclosed AI media. "
+            "Signet records verdict_detail='AI_GENERATED_DISCLOSED' (source_reason='c2pa_disclosed_ai') "
+            "while mapping on-chain to SYNTHETIC_DEEPFAKE for SignetRegistry.sol enum compatibility."
         ),
     },
     {
         "source_id": "kb-c2pa-trust",
-        "title": "C2PA Untrusted Root vs. Integrity Tampering",
+        "title": "C2PA v2.2–v2.4 Trust List, Revocation & Timestamp Caveats",
         "snippet": (
             "signingCredential.untrusted or signingCredential.ocsp.skipped means the local trust list lacks "
-            "the signer's root CA certificate—not that bytes were altered. True tampering only occurs on "
-            "assertion.dataHash.mismatch, claimSignature.mismatch, or corrupted JUMBF payloads."
+            "the signer's root CA certificate—not that bytes were altered. True integrity tampering occurs on "
+            "assertion.dataHash.mismatch, claimSignature.mismatch, or corrupted JUMBF payloads. "
+            "Security limitations in C2PA v2.2–v2.4 include revoked-certificate edge cases when offline "
+            "and RFC 3161 timestamp replacement attacks if trust anchors are not strictly pinned."
+        ),
+    },
+    {
+        "source_id": "kb-c2pa-limits",
+        "title": "C2PA v2.2–v2.4 Metadata Stripping, Exclusions & Soft Bindings",
+        "snippet": (
+            "Social-media platforms frequently strip C2PA JUMBF manifests during transcoding. "
+            "C2PA hard-binding exclusion-range blind spots can also permit unhashed metadata/padding edits "
+            "if ranges are overly broad. C2PA v2.2–v2.4 soft-binding recovery (perceptual watermarks/fingerprints) "
+            "and Signet's 64-bit pHash (dHash / spectral fingerprint) help reconnect stripped or recompressed copies."
         ),
     },
     {
@@ -39,8 +53,9 @@ _STATIC_KNOWLEDGE: list[dict[str, str]] = [
         "title": "AES-256-GCM Off-Chain Vault & On-Chain Minimalism",
         "snippet": (
             "Signet never stores raw media or PII on-chain. Uploaded files are encrypted off-chain with "
-            "AES-256-GCM using a unique 12-byte random nonce per file. Only bytes32 mediaHash, bytes32 reportHash, "
-            "uint16 aiSpoofScoreBps, verdict, and timestamp are anchored in SignetRegistry.sol."
+            "AES-256-GCM using a unique 12-byte random nonce per file and a persistent SIGNET_VAULT_KEY / "
+            "SIGNET_AES_KEY_HEX. Only bytes32 mediaHash, bytes32 reportHash, uint16 aiSpoofScoreBps, verdict, "
+            "and timestamp are anchored in SignetRegistry.sol."
         ),
     },
     {
@@ -148,6 +163,7 @@ def _format_record_chunk(rec: AnalysisRecord, prefix: str = "Active File") -> di
 
 def _call_gemini_rag(
     api_key: str,
+    model_name: str,
     question: str,
     citations: list[RagCitation],
 ) -> str | None:
@@ -159,9 +175,10 @@ def _call_gemini_rag(
         "Cite source IDs like [analysis-...] or [bench-...] where relevant. Never invent metrics.\n\n"
         f"Retrieved Evidence:\n{context_block}\n\nUser Question: {question}"
     )
+    model_id = (model_name or "gemini-3.5-flash-lite").strip()
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.5-flash:generateContent?key={api_key}"
+        f"{model_id}:generateContent?key={api_key}"
     )
     payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
     req = urllib.request.Request(
@@ -176,9 +193,10 @@ def _call_gemini_rag(
         candidates = body.get("candidates", [])
         if candidates:
             parts = candidates[0].get("content", {}).get("parts", [])
-            if parts and "text" in parts[0]:
-                return str(parts[0]["text"]).strip()
-    except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError):
+            texts = [str(p["text"]).strip() for p in parts if isinstance(p, dict) and p.get("text")]
+            if texts:
+                return "\n".join(texts)
+    except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError, OSError):
         return None
     return None
 
@@ -303,7 +321,11 @@ def query_forensic_rag(
     ]
 
     api_key = settings.gemini_api_key.strip()
-    gemini_answer = _call_gemini_rag(api_key, question, citations) if api_key else None
+    gemini_answer = (
+        _call_gemini_rag(api_key, settings.gemini_model, question, citations)
+        if api_key
+        else None
+    )
     if gemini_answer:
         return RagQueryResponse(
             answer=gemini_answer,

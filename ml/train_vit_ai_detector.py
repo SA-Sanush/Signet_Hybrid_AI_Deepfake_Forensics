@@ -163,14 +163,46 @@ def main() -> None:
         auc = float(roc_auc_score(val_true, val_probs)) if len(set(val_true)) > 1 else 0.5
         preds = [1 if p >= 0.5 else 0 for p in val_probs]
         f1 = float(f1_score(val_true, preds, zero_division=0))
-        print(f"Epoch {epoch}/{args.epochs} | loss={total_loss / max(len(train_loader), 1):.4f} | val_auc={auc:.4f} | val_f1={f1:.4f}")
+
+        # Calibration metrics: ECE (10-bin) and False Positive Rate on real class
+        probs_arr = np.asarray(val_probs, dtype=np.float64)
+        true_arr = np.asarray(val_true, dtype=np.float64)
+        ece = 0.0
+        for bin_idx in range(10):
+            lo, hi = bin_idx / 10.0, (bin_idx + 1) / 10.0
+            mask = (probs_arr >= lo) & (probs_arr < hi if bin_idx < 9 else probs_arr <= hi)
+            if np.any(mask):
+                ece += float(np.mean(mask)) * abs(float(np.mean(probs_arr[mask])) - float(np.mean(true_arr[mask])))
+        real_mask = true_arr == 0
+        real_fpr = float(np.mean(probs_arr[real_mask] >= 0.5)) if np.any(real_mask) else 0.0
+        opt_thresh, opt_f1 = 0.5, f1
+        for cand in np.linspace(0.3, 0.85, 56):
+            cf1 = float(f1_score(val_true, (probs_arr >= cand).astype(int), zero_division=0))
+            if cf1 > opt_f1:
+                opt_f1, opt_thresh = cf1, float(cand)
+
+        print(
+            f"Epoch {epoch}/{args.epochs} | loss={total_loss / max(len(train_loader), 1):.4f} | "
+            f"val_auc={auc:.4f} | val_f1={f1:.4f} | ece={ece:.4f} | real_fpr={real_fpr:.4f} | opt_t={opt_thresh:.2f}"
+        )
 
         if auc >= best_auc:
             best_auc = auc
             model.save_pretrained(args.output_dir)
             processor.save_pretrained(args.output_dir)
             (args.output_dir / "training_metrics.json").write_text(
-                json.dumps({"best_val_auc": best_auc, "last_val_f1": f1, "samples": len(paths)}, indent=2),
+                json.dumps(
+                    {
+                        "best_val_auc": round(best_auc, 4),
+                        "last_val_f1": round(f1, 4),
+                        "ece": round(ece, 4),
+                        "real_fpr_at_0_5": round(real_fpr, 4),
+                        "optimal_threshold": round(opt_thresh, 2),
+                        "samples": len(paths),
+                        "note": "Expand dataset/real/ with modern smartphone photos, screenshots, and unedited PNGs to reduce MS COCO domain shift.",
+                    },
+                    indent=2,
+                ),
                 encoding="utf-8",
             )
 
